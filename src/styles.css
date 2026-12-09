@@ -1,0 +1,242 @@
+@import url('https://fonts.googleapis.com/icon?family=Material+Icons');
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --lj-bg: #F6F7FB;
+  --lj-surface: #FFFFFF;
+  --lj-surface-subtle: #EEF1F8;
+  --lj-border: rgba(15, 23, 42, 0.07);
+  --lj-text: #0F172A;
+  --lj-text-muted: #64748B;
+  --lj-primary-start: #6D5DFB;
+  --lj-primary-end: #3B82F6;
+  --lj-gold: #E8B84A;
+  --lj-success: #22C55E;
+  --lj-warning: #F59E0B;
+  --lj-danger: #EF4444;
+  --lj-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --lj-shadow-md: 0 4px 10px rgba(15, 23, 42, 0.05), 0 14px 32px rgba(15, 23, 42, 0.07);
+  --lj-shadow-float: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+
+  /* Module identity tokens */
+  --mod-home: #6D5DFB;
+  --mod-youth: #6D5DFB;
+  --mod-attendance: #0EA5E9;
+  --mod-finance: #22C55E;
+  --mod-orders: #F97316;
+  --mod-birthdays: #E8B84A;
+  --mod-team: #14B8A6;
+  --mod-dynamics: #EC4899;
+  --mod-panel: #8B5CF6;
+}
+
+.dark {
+  --lj-bg: #0A0F1E;
+  --lj-surface: #131A2E;
+  --lj-surface-subtle: #1B2542;
+  --lj-border: rgba(255, 255, 255, 0.06);
+  --lj-text: #F8FAFC;
+  --lj-text-muted: #94A3B8;
+  --lj-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.22), 0 8px 20px rgba(0, 0, 0, 0.18);
+  --lj-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.22);
+  --lj-shadow-float: 0 16px 40px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+html,
+body {
+  background-color: var(--lj-bg);
+  color: var(--lj-text);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply antialiased transition-colors duration-200;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+}
+
+/* Primary gradient surface */
+.lj-gradient-primary {
+  background: linear-gradient(135deg, var(--lj-primary-start) 0%, var(--lj-primary-end) 100%);
+}
+
+/* Aurora ambient backdrop for Home header & Auth */
+.lj-aurora {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(109, 93, 251, 0.92) 0%, transparent 52%),
+    radial-gradient(circle at 86% 12%, rgba(59, 130, 246, 0.85) 0%, transparent 48%),
+    radial-gradient(circle at 75% 88%, rgba(236, 72, 153, 0.42) 0%, transparent 52%),
+    linear-gradient(145deg, #1E1B4B 0%, #172554 55%, #0F172A 100%);
+}
+
+/* Layered soft card utilities */
+.lj-card {
+  background-color: var(--lj-surface);
+  border: 1px solid var(--lj-border);
+  box-shadow: var(--lj-shadow-sm);
+  border-radius: 1.5rem;
+}
+
+.lj-card-elevated {
+  background-color: var(--lj-surface);
+  border: 1px solid var(--lj-border);
+  box-shadow: var(--lj-shadow-md);
+  border-radius: 1.5rem;
+}
+
+/* Floating label inputs */
+.lj-field {
+  position: relative;
+}
+
+.lj-field-input {
+  width: 100%;
+  padding: 1.375rem 1rem 0.5rem 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  border-radius: 1rem;
+  background-color: var(--lj-bg);
+  color: var(--lj-text);
+  border: 1px solid var(--lj-border);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.lj-field-input:focus {
+  outline: none;
+  border-color: #6D5DFB;
+  box-shadow: 0 0 0 3px rgba(109, 93, 251, 0.16);
+  background-color: var(--lj-surface);
+}
+
+.lj-field-label {
+  position: absolute;
+  left: 1rem;
+  top: 0.95rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--lj-text-muted);
+  pointer-events: none;
+  transition: transform 160ms ease, font-size 160ms ease, color 160ms ease, top 160ms ease;
+  transform-origin: left top;
+}
+
+.lj-field-input:focus + .lj-field-label,
+.lj-field-input:not(:placeholder-shown) + .lj-field-label,
+.lj-field-input[data-filled="true"] + .lj-field-label,
+select.lj-field-input + .lj-field-label,
+input[type="date"].lj-field-input + .lj-field-label {
+  top: 0.42rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #6D5DFB;
+}
+
+.dark .lj-field-input:focus + .lj-field-label,
+.dark .lj-field-input:not(:placeholder-shown) + .lj-field-label,
+.dark .lj-field-input[data-filled="true"] + .lj-field-label,
+.dark select.lj-field-input + .lj-field-label,
+.dark input[type="date"].lj-field-input + .lj-field-label {
+  color: #93C5FD;
+}
+
+/* Safe area helpers */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+/* Hide scrollbars while keeping scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Screen transition (200ms fade + slide) */
+@keyframes ljScreenEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.lj-screen-enter {
+  animation: ljScreenEnter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Bottom sheet slide up */
+@keyframes ljSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.lj-sheet-enter {
+  animation: ljSheetUp 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Loading shimmer skeleton */
+@keyframes ljShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.lj-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.12) 25%,
+    rgba(148, 163, 184, 0.24) 50%,
+    rgba(148, 163, 184, 0.12) 75%
+  );
+  background-size: 200% 100%;
+  animation: ljShimmer 1.4s ease-in-out infinite;
+}
+
+.dark .lj-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lj-screen-enter,
+  .lj-sheet-enter,
+  .lj-shimmer {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

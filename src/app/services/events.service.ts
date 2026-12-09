@@ -1,0 +1,1246 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SupabaseService } from './supabase.service';
+import { LiderJovemService, Youth } from './lider-jovem.service';
+import { normalizeWhatsAppDigits, translateSupabaseError } from '../utils/validation';
+
+export type AgendaEventType =
+  | 'Retiro'
+  | 'Passeio'
+  | 'Culto especial'
+  | 'Cinema'
+  | 'Lanche'
+  | 'Ação social'
+  | 'Outro';
+
+export type AgendaEventStatus = 'Planejado' | 'Confirmado' | 'Realizado' | 'Cancelado';
+
+export type InviteRsvpStatus = 'convidado' | 'confirmado' | 'talvez' | 'nao_vai';
+
+export type MessageTemplateType =
+  | 'convite'
+  | 'lembrete'
+  | 'cobranca'
+  | 'confirmacao'
+  | 'pos_evento'
+  | 'personalizada';
+
+export interface AgendaEvent {
+  id: string;
+  org_id: string;
+  title: string;
+  event_type: AgendaEventType;
+  event_date: string; // YYYY-MM-DD
+  start_time: string;
+  end_time: string;
+  location: string;
+  meeting_point: string;
+  price_per_person: number;
+  payment_deadline: string;
+  what_to_bring: string;
+  description: string;
+  requires_authorization: boolean;
+  max_capacity: number | null;
+  status: AgendaEventStatus;
+  fin_event_id: string | null;
+  created_at?: string;
+}
+
+export interface EventInvite {
+  id: string;
+  org_id: string;
+  event_id: string;
+  youth_id: string;
+  rsvp_status: InviteRsvpStatus;
+  authorization_ok: boolean;
+  note: string;
+  message_sent_at: string | null;
+  created_at?: string;
+}
+
+export interface MessageTemplate {
+  id: string;
+  org_id: string;
+  event_id: string | null;
+  template_type: MessageTemplateType;
+  title: string;
+  content: string;
+  isDefaultPreset?: boolean;
+  created_at?: string;
+}
+
+export interface EventStats {
+  totalInvited: number;
+  confirmedCount: number;
+  maybeCount: number;
+  declinedCount: number;
+  pendingResponseCount: number;
+  paidCount: number;
+  partialCount: number;
+  unpaidCount: number;
+  missingAuthCount: number;
+  confirmedPercent: number;
+  daysUntil: number | null;
+  paymentDeadlineDaysLeft: number | null;
+  hasUrgentAlert: boolean;
+}
+
+export const AGENDA_EVENT_TYPES: AgendaEventType[] = [
+  'Retiro',
+  'Passeio',
+  'Culto especial',
+  'Cinema',
+  'Lanche',
+  'Ação social',
+  'Outro'
+];
+
+export const AGENDA_EVENT_STATUSES: AgendaEventStatus[] = [
+  'Planejado',
+  'Confirmado',
+  'Realizado',
+  'Cancelado'
+];
+
+export const MESSAGE_TEMPLATE_TYPES: { key: MessageTemplateType; label: string }[] = [
+  { key: 'convite', label: 'Convite' },
+  { key: 'lembrete', label: 'Lembrete' },
+  { key: 'cobranca', label: 'Cobrança' },
+  { key: 'confirmacao', label: 'Confirmação' },
+  { key: 'pos_evento', label: 'Pós-evento' },
+  { key: 'personalizada', label: 'Personalizada' }
+];
+
+export const MESSAGE_PLACEHOLDERS: { token: string; label: string }[] = [
+  { token: '{nome}', label: 'Primeiro nome' },
+  { token: '{evento}', label: 'Nome do evento' },
+  { token: '{data}', label: 'Data' },
+  { token: '{hora}', label: 'Horário' },
+  { token: '{local}', label: 'Local' },
+  { token: '{ponto_encontro}', label: 'Ponto de encontro' },
+  { token: '{valor}', label: 'Valor total' },
+  { token: '{valor_pendente}', label: 'Valor pendente' },
+  { token: '{prazo}', label: 'Prazo pgto' },
+  { token: '{levar}', label: 'O que levar' },
+  { token: '{pix}', label: 'Chave Pix' },
+  { token: '{lider}', label: 'Líder' },
+  { token: '{recado}', label: 'Recado pessoal' }
+];
+
+const DEFAULT_TEMPLATES: {
+  template_type: MessageTemplateType;
+  title: string;
+  content: string;
+}[] = [
+  {
+    template_type: 'convite',
+    title: 'Convite oficial (pronto)',
+    content:
+      'Olá, {nome}! 🙌 Você está convidado(a) para o *{evento}* no dia {data}, às {hora}, em {local}!\n📍 Ponto de encontro: {ponto_encontro}\n🎒 O que levar: {levar}\n{recado}\nConfirma com a gente sua presença? Vai ser incrível te ver lá!'
+  },
+  {
+    template_type: 'lembrete',
+    title: 'Lembrete de véspera',
+    content:
+      'Oi, {nome}! Passando para lembrar que está chegando o *{evento}*! ⏰\n📅 Data: {data} às {hora}\n📍 Ponto de encontro: {ponto_encontro} (Local: {local})\n🎒 Não esqueça de levar: {levar}\n{recado}\nNos vemos lá! Qualquer dúvida chama o {lider}.'
+  },
+  {
+    template_type: 'cobranca',
+    title: 'Cobrança com Pix',
+    content:
+      'Oi, {nome}! Tudo bem? Passando sobre o *{evento}* ({data}).\n💰 Valor: {valor} (pendente: *{valor_pendente}*)\n⏳ Prazo de pagamento: {prazo}\n📲 Chave Pix: `{pix}`\nAssim que pagar, manda o comprovante aqui! Deus abençoe 🙏'
+  },
+  {
+    template_type: 'confirmacao',
+    title: 'Confirmação de vaga',
+    content:
+      'Aê, {nome}! Presença confirmada no *{evento}* ({data}, às {hora})! 🎉\nPonto de encontro: {ponto_encontro}.\nQualquer recado importante te avisamos por aqui. Até lá!'
+  },
+  {
+    template_type: 'pos_evento',
+    title: 'Pós-evento (agradecimento)',
+    content:
+      'Ei, {nome}! Que tempo abençoado vivemos juntos no *{evento}*! 💛 Obrigado pela sua presença e energia. Que Deus continue falando ao seu coração nessa semana. Até o próximo encontro!'
+  }
+];
+
+@Injectable({
+  providedIn: 'root'
+})
+export class EventsService {
+  private supabaseService = inject(SupabaseService);
+  private liderService = inject(LiderJovemService);
+
+  private tableColumns = new Map<string, Set<string>>();
+  private unsupportedColumns = new Map<string, Set<string>>();
+
+  events = signal<AgendaEvent[]>([]);
+  invites = signal<EventInvite[]>([]);
+  templates = signal<MessageTemplate[]>([]);
+  loading = signal<boolean>(false);
+
+  // Navigation intent (e.g., open a specific event's reminder queue from Home)
+  requestedEventAction = signal<{ eventId: string; tab?: 'painel' | 'convidados' | 'mensagens'; templateType?: MessageTemplateType; seq: number } | null>(null);
+  private actionSeq = 0;
+
+  canEdit = computed(() => this.supabaseService.userRole() !== 'viewer');
+  isAdmin = computed(() => this.supabaseService.userRole() === 'admin');
+
+  constructor() {
+    effect(() => {
+      const org = this.supabaseService.currentOrg();
+      if (org?.id) {
+        void this.loadAll(org.id);
+      } else {
+        this.events.set([]);
+        this.invites.set([]);
+        this.templates.set([]);
+      }
+    });
+  }
+
+  requestOpenEvent(eventId: string, tab: 'painel' | 'convidados' | 'mensagens' = 'mensagens', templateType?: MessageTemplateType) {
+    this.actionSeq += 1;
+    this.requestedEventAction.set({ eventId, tab, templateType, seq: this.actionSeq });
+  }
+
+  clearRequestedAction() {
+    this.requestedEventAction.set(null);
+  }
+
+  private getOrgId(): string {
+    return this.supabaseService.currentOrg()?.id || '';
+  }
+
+  private cacheKey(kind: 'events' | 'invites' | 'templates', orgId: string): string {
+    return `lj_agenda_${kind}_${orgId}`;
+  }
+
+  private saveLocalCache(orgId: string) {
+    if (typeof localStorage === 'undefined' || !orgId) return;
+    try {
+      localStorage.setItem(this.cacheKey('events', orgId), JSON.stringify(this.events()));
+      localStorage.setItem(this.cacheKey('invites', orgId), JSON.stringify(this.invites()));
+      localStorage.setItem(this.cacheKey('templates', orgId), JSON.stringify(this.templates()));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private loadLocalCache(orgId: string) {
+    if (typeof localStorage === 'undefined' || !orgId) return;
+    try {
+      const ev = localStorage.getItem(this.cacheKey('events', orgId));
+      const inv = localStorage.getItem(this.cacheKey('invites', orgId));
+      const tpl = localStorage.getItem(this.cacheKey('templates', orgId));
+      if (ev) this.events.set(JSON.parse(ev) as AgendaEvent[]);
+      if (inv) this.invites.set(JSON.parse(inv) as EventInvite[]);
+      if (tpl) this.templates.set(JSON.parse(tpl) as MessageTemplate[]);
+    } catch {
+      // Ignore parse errors
+    }
+  }
+
+  private async discoverSchema(client: SupabaseClient) {
+    if (this.tableColumns.has('agenda_events') || typeof fetch === 'undefined') return;
+    const baseUrl = this.supabaseService.connectionUrl();
+    const anonKey = this.supabaseService.getAnonKey();
+    if (!baseUrl || !anonKey) return;
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      const token = sessionData.session?.access_token || anonKey;
+      const res = await fetch(`${baseUrl}/rest/v1/`, {
+        method: 'GET',
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/openapi+json'
+        }
+      });
+      if (!res.ok) return;
+      const spec = (await res.json()) as {
+        definitions?: Record<string, { properties?: Record<string, unknown> }>;
+      };
+      for (const tbl of ['agenda_events', 'event_invites', 'message_templates']) {
+        const props = spec.definitions?.[tbl]?.properties;
+        if (props) {
+          this.tableColumns.set(tbl, new Set(Object.keys(props)));
+        }
+      }
+    } catch {
+      // Ignore OpenAPI schema inspection errors
+    }
+  }
+
+  private resolveCol(table: string, candidates: string[]): string | null {
+    const cols = this.tableColumns.get(table);
+    const unsup = this.unsupportedColumns.get(table) || new Set<string>();
+    if (cols && cols.size > 0) {
+      for (const c of candidates) {
+        if (cols.has(c) && !unsup.has(c)) return c;
+      }
+      return null;
+    }
+    for (const c of candidates) {
+      if (!unsup.has(c)) return c;
+    }
+    return null;
+  }
+
+  private markUnsupported(table: string, col: string) {
+    if (!this.unsupportedColumns.has(table)) {
+      this.unsupportedColumns.set(table, new Set());
+    }
+    this.unsupportedColumns.get(table)!.add(col);
+  }
+
+  private normalizeEventType(raw: unknown): AgendaEventType {
+    const s = String(raw || '').trim().toLowerCase();
+    if (s === 'retiro') return 'Retiro';
+    if (s === 'passeio') return 'Passeio';
+    if (s.includes('culto')) return 'Culto especial';
+    if (s === 'cinema') return 'Cinema';
+    if (s === 'lanche') return 'Lanche';
+    if (s.includes('social')) return 'Ação social';
+    if (s === 'outro') return 'Outro';
+    return 'Passeio';
+  }
+
+  private normalizeEventStatus(raw: unknown): AgendaEventStatus {
+    const s = String(raw || '').trim().toLowerCase();
+    if (s === 'confirmado') return 'Confirmado';
+    if (s === 'realizado') return 'Realizado';
+    if (s === 'cancelado') return 'Cancelado';
+    return 'Planejado';
+  }
+
+  private normalizeRsvpStatus(raw: unknown): InviteRsvpStatus {
+    const s = String(raw || '').trim().toLowerCase();
+    if (s === 'confirmado') return 'confirmado';
+    if (s === 'talvez') return 'talvez';
+    if (s === 'nao_vai' || s === 'não vai' || s === 'nao vai' || s === 'recusado') return 'nao_vai';
+    return 'convidado';
+  }
+
+  private normalizeTemplateType(raw: unknown): MessageTemplateType {
+    const s = String(raw || '').trim().toLowerCase();
+    if (s === 'lembrete') return 'lembrete';
+    if (s === 'cobranca' || s === 'cobrança') return 'cobranca';
+    if (s === 'confirmacao' || s === 'confirmação') return 'confirmacao';
+    if (s === 'pos_evento' || s === 'pós-evento' || s === 'pos-evento') return 'pos_evento';
+    if (s === 'personalizada' || s === 'personalizado') return 'personalizada';
+    return 'convite';
+  }
+
+  private mapEventRow(r: Record<string, unknown>, prev?: AgendaEvent): AgendaEvent {
+    const hasFin = 'fin_event_id' in r || 'financial_event_id' in r;
+    const rawFin = r['fin_event_id'] ?? r['financial_event_id'];
+    const rawMax = r['max_capacity'] ?? r['capacity'] ?? r['vagas'];
+
+    return {
+      id: String(r['id']),
+      org_id: String(r['org_id'] || prev?.org_id || ''),
+      title: String(r['title'] ?? r['name'] ?? r['titulo'] ?? prev?.title ?? ''),
+      event_type: this.normalizeEventType(r['event_type'] ?? r['type'] ?? r['tipo'] ?? prev?.event_type),
+      event_date: String(r['event_date'] ?? r['date'] ?? r['data'] ?? prev?.event_date ?? ''),
+      start_time: String(r['start_time'] ?? r['hora_inicio'] ?? prev?.start_time ?? ''),
+      end_time: String(r['end_time'] ?? r['hora_fim'] ?? prev?.end_time ?? ''),
+      location: String(r['location'] ?? r['local'] ?? prev?.location ?? ''),
+      meeting_point: String(r['meeting_point'] ?? r['ponto_encontro'] ?? prev?.meeting_point ?? ''),
+      price_per_person: Number(r['price_per_person'] ?? r['price'] ?? r['valor'] ?? prev?.price_per_person ?? 0),
+      payment_deadline: String(r['payment_deadline'] ?? r['prazo_pagamento'] ?? prev?.payment_deadline ?? ''),
+      what_to_bring: String(r['what_to_bring'] ?? r['o_que_levar'] ?? prev?.what_to_bring ?? ''),
+      description: String(r['description'] ?? r['descricao'] ?? prev?.description ?? ''),
+      requires_authorization: Boolean(r['requires_authorization'] ?? r['exige_autorizacao'] ?? prev?.requires_authorization ?? false),
+      max_capacity: rawMax !== null && rawMax !== undefined && rawMax !== '' ? Number(rawMax) : prev?.max_capacity ?? null,
+      status: this.normalizeEventStatus(r['status'] ?? prev?.status),
+      fin_event_id: hasFin ? (rawFin ? String(rawFin) : null) : (prev?.fin_event_id ?? null),
+      created_at: r['created_at'] ? String(r['created_at']) : prev?.created_at
+    };
+  }
+
+  private mapInviteRow(r: Record<string, unknown>, prev?: EventInvite): EventInvite {
+    return {
+      id: String(r['id']),
+      org_id: String(r['org_id'] || prev?.org_id || ''),
+      event_id: String(r['event_id'] ?? prev?.event_id ?? ''),
+      youth_id: String(r['youth_id'] ?? prev?.youth_id ?? ''),
+      rsvp_status: this.normalizeRsvpStatus(r['rsvp_status'] ?? r['status'] ?? prev?.rsvp_status),
+      authorization_ok: Boolean(r['authorization_ok'] ?? r['auth_ok'] ?? prev?.authorization_ok ?? false),
+      note: String(r['note'] ?? r['personal_note'] ?? r['recado'] ?? prev?.note ?? ''),
+      message_sent_at: (r['message_sent_at'] ?? r['sent_at']) ? String(r['message_sent_at'] ?? r['sent_at']) : (prev?.message_sent_at ?? null),
+      created_at: r['created_at'] ? String(r['created_at']) : prev?.created_at
+    };
+  }
+
+  private mapTemplateRow(r: Record<string, unknown>, prev?: MessageTemplate): MessageTemplate {
+    return {
+      id: String(r['id']),
+      org_id: String(r['org_id'] || prev?.org_id || ''),
+      event_id: r['event_id'] ? String(r['event_id']) : null,
+      template_type: this.normalizeTemplateType(r['template_type'] ?? r['type'] ?? r['tipo'] ?? prev?.template_type),
+      title: String(r['title'] ?? r['name'] ?? prev?.title ?? ''),
+      content: String(r['content'] ?? r['body'] ?? r['text'] ?? r['message'] ?? prev?.content ?? ''),
+      created_at: r['created_at'] ? String(r['created_at']) : prev?.created_at
+    };
+  }
+
+  async loadAll(orgId: string) {
+    this.loadLocalCache(orgId);
+    const client = this.supabaseService.getClient();
+    if (!client) return;
+
+    this.loading.set(true);
+    try {
+      await this.discoverSchema(client);
+
+      const [evRes, invRes, tplRes] = await Promise.all([
+        client.from('agenda_events').select('*').eq('org_id', orgId),
+        client.from('event_invites').select('*').eq('org_id', orgId),
+        client.from('message_templates').select('*').eq('org_id', orgId)
+      ]);
+
+      if (!evRes.error && evRes.data) {
+        const rows = evRes.data as Record<string, unknown>[];
+        if (rows.length > 0) {
+          this.tableColumns.set('agenda_events', new Set([...(this.tableColumns.get('agenda_events') || []), ...Object.keys(rows[0])]));
+        }
+        const prevMap = new Map(this.events().map(e => [e.id, e]));
+        this.events.set(rows.map(r => this.mapEventRow(r, prevMap.get(String(r['id'])))));
+      }
+
+      if (!invRes.error && invRes.data) {
+        const rows = invRes.data as Record<string, unknown>[];
+        if (rows.length > 0) {
+          this.tableColumns.set('event_invites', new Set([...(this.tableColumns.get('event_invites') || []), ...Object.keys(rows[0])]));
+        }
+        const prevMap = new Map(this.invites().map(i => [i.id, i]));
+        this.invites.set(rows.map(r => this.mapInviteRow(r, prevMap.get(String(r['id'])))));
+      }
+
+      if (!tplRes.error && tplRes.data) {
+        const rows = tplRes.data as Record<string, unknown>[];
+        if (rows.length > 0) {
+          this.tableColumns.set('message_templates', new Set([...(this.tableColumns.get('message_templates') || []), ...Object.keys(rows[0])]));
+        }
+        const prevMap = new Map(this.templates().map(t => [t.id, t]));
+        this.templates.set(rows.map(r => this.mapTemplateRow(r, prevMap.get(String(r['id'])))));
+      }
+
+      this.saveLocalCache(orgId);
+    } catch {
+      // Keep local cache on transient errors
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private buildEventPayload(orgId: string | undefined, input: Partial<Omit<AgendaEvent, 'id' | 'org_id'>>): Record<string, unknown> {
+    const p: Record<string, unknown> = {};
+    if (orgId) p['org_id'] = orgId;
+
+    const setIf = (val: unknown, candidates: string[]) => {
+      if (val === undefined) return;
+      const col = this.resolveCol('agenda_events', candidates);
+      if (col) p[col] = val;
+    };
+
+    if (input.title !== undefined) setIf(input.title.trim(), ['title', 'name', 'titulo']);
+    if (input.event_type !== undefined) setIf(input.event_type, ['event_type', 'type', 'tipo']);
+    if (input.event_date !== undefined) setIf(input.event_date || null, ['event_date', 'date', 'data']);
+    if (input.start_time !== undefined) setIf(input.start_time.trim() || null, ['start_time', 'hora_inicio']);
+    if (input.end_time !== undefined) setIf(input.end_time.trim() || null, ['end_time', 'hora_fim']);
+    if (input.location !== undefined) setIf(input.location.trim() || null, ['location', 'local']);
+    if (input.meeting_point !== undefined) setIf(input.meeting_point.trim() || null, ['meeting_point', 'ponto_encontro']);
+    if (input.price_per_person !== undefined) setIf(Number(input.price_per_person) || 0, ['price_per_person', 'price', 'valor']);
+    if (input.payment_deadline !== undefined) setIf(input.payment_deadline || null, ['payment_deadline', 'prazo_pagamento']);
+    if (input.what_to_bring !== undefined) setIf(input.what_to_bring.trim() || null, ['what_to_bring', 'o_que_levar']);
+    if (input.description !== undefined) setIf(input.description.trim() || null, ['description', 'descricao']);
+    if (input.requires_authorization !== undefined) setIf(input.requires_authorization, ['requires_authorization', 'exige_autorizacao']);
+    if ('max_capacity' in input) setIf(input.max_capacity ?? null, ['max_capacity', 'capacity', 'vagas']);
+    if (input.status !== undefined) setIf(input.status, ['status']);
+    if ('fin_event_id' in input) setIf(input.fin_event_id ?? null, ['fin_event_id', 'financial_event_id']);
+
+    return p;
+  }
+
+  async createEvent(input: Omit<AgendaEvent, 'id' | 'org_id' | 'created_at'>): Promise<AgendaEvent> {
+    if (!this.canEdit()) throw new Error('Visualizadores não podem criar eventos.');
+    const orgId = this.getOrgId() || 'demo';
+    const localId = 'ag_' + Date.now();
+    const draft: AgendaEvent = { ...input, id: localId, org_id: orgId, created_at: new Date().toISOString() };
+
+    const client = this.supabaseService.getClient();
+    if (client && orgId !== 'demo') {
+      await this.discoverSchema(client);
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const payload = this.buildEventPayload(orgId, input);
+        const { data, error } = await client.from('agenda_events').insert(payload).select().single();
+        if (!error && data) {
+          const created = this.mapEventRow(data as Record<string, unknown>, draft);
+          this.events.update(list => [created, ...list]);
+          this.saveLocalCache(orgId);
+          return created;
+        }
+        if (error) {
+          const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+          if (match?.[1]) {
+            this.markUnsupported('agenda_events', match[1]);
+            continue;
+          }
+          throw new Error(translateSupabaseError(error, 'Erro ao salvar evento.'));
+        }
+      }
+    }
+
+    this.events.update(list => [draft, ...list]);
+    this.saveLocalCache(orgId);
+    return draft;
+  }
+
+  async updateEvent(eventId: string, updated: Partial<Omit<AgendaEvent, 'id' | 'org_id'>>): Promise<AgendaEvent> {
+    if (!this.canEdit()) throw new Error('Visualizadores não podem editar eventos.');
+    const orgId = this.getOrgId();
+    const existing = this.events().find(e => e.id === eventId);
+
+    const client = this.supabaseService.getClient();
+    if (client && !eventId.startsWith('ag_') && orgId) {
+      await this.discoverSchema(client);
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const payload = this.buildEventPayload(undefined, updated);
+        if (Object.keys(payload).length === 0) break;
+        const { data, error } = await client
+          .from('agenda_events')
+          .update(payload)
+          .eq('id', eventId)
+          .eq('org_id', orgId)
+          .select()
+          .single();
+
+        if (!error && data) {
+          const mapped = this.mapEventRow(data as Record<string, unknown>, { ...(existing || ({} as AgendaEvent)), ...updated } as AgendaEvent);
+          this.events.update(list => list.map(e => (e.id === eventId ? mapped : e)));
+          this.saveLocalCache(orgId);
+          return mapped;
+        }
+        if (error) {
+          const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+          if (match?.[1]) {
+            this.markUnsupported('agenda_events', match[1]);
+            continue;
+          }
+          throw new Error(translateSupabaseError(error, 'Erro ao atualizar evento.'));
+        }
+      }
+    }
+
+    const merged: AgendaEvent = { ...(existing as AgendaEvent), ...updated };
+    this.events.update(list => list.map(e => (e.id === eventId ? merged : e)));
+    this.saveLocalCache(orgId);
+    return merged;
+  }
+
+  async deleteEvent(eventId: string) {
+    if (!this.isAdmin()) throw new Error('Apenas administradores podem excluir eventos.');
+    const orgId = this.getOrgId();
+    const client = this.supabaseService.getClient();
+
+    if (client && !eventId.startsWith('ag_') && orgId) {
+      await client.from('event_invites').delete().eq('event_id', eventId).eq('org_id', orgId);
+      await client.from('message_templates').delete().eq('event_id', eventId).eq('org_id', orgId);
+      const { error } = await client.from('agenda_events').delete().eq('id', eventId).eq('org_id', orgId);
+      if (error) {
+        throw new Error(translateSupabaseError(error, 'Erro ao excluir evento.'));
+      }
+    }
+
+    this.events.update(list => list.filter(e => e.id !== eventId));
+    this.invites.update(list => list.filter(i => i.event_id !== eventId));
+    this.templates.update(list => list.filter(t => t.event_id !== eventId));
+    this.saveLocalCache(orgId);
+  }
+
+  // --- Financial Box Link ---
+  async createFinancialBoxForEvent(eventId: string): Promise<string> {
+    if (!this.canEdit()) throw new Error('Visualizadores não podem criar caixa financeiro.');
+    const ev = this.events().find(e => e.id === eventId);
+    if (!ev) throw new Error('Evento não encontrado.');
+    if (ev.fin_event_id) {
+      const exists = this.liderService.financialEvents().find(f => f.id === ev.fin_event_id);
+      if (exists) return exists.id;
+    }
+
+    const eventInvites = this.getInvitesForEvent(eventId);
+    const participantIds = eventInvites.length > 0
+      ? eventInvites.map(i => i.youth_id)
+      : this.liderService.activeYouths().map(y => y.id);
+
+    const perPerson = Math.max(0, Number(ev.price_per_person) || 0);
+    const goalAmount = perPerson * participantIds.length;
+
+    const finEventId = await this.liderService.addFinancialEvent({
+      name: ev.title,
+      date: ev.event_date || new Date().toISOString().split('T')[0],
+      goalAmount,
+      perPersonAmount: perPerson,
+      participantIds
+    });
+
+    await this.updateEvent(eventId, { fin_event_id: finEventId });
+
+    // Generate pending fin_charges rows for each invited youth
+    for (const yId of participantIds) {
+      const existingCharge = this.liderService.youthPayments().find(
+        p => p.eventId === finEventId && p.youthId === yId
+      );
+      if (!existingCharge) {
+        try {
+          await this.liderService.updateYouthPayment(finEventId, yId, 0);
+        } catch {
+          // Non-fatal if single row fails
+        }
+      }
+    }
+
+    return finEventId;
+  }
+
+  async syncFinancialChargesForEvent(eventId: string) {
+    const ev = this.events().find(e => e.id === eventId);
+    if (!ev?.fin_event_id) return;
+    const finEv = this.liderService.financialEvents().find(f => f.id === ev.fin_event_id);
+    if (!finEv) return;
+
+    const inviteYouthIds = this.getInvitesForEvent(eventId).map(i => i.youth_id);
+    const mergedParticipants = Array.from(new Set([...finEv.participantIds, ...inviteYouthIds]));
+    if (mergedParticipants.length !== finEv.participantIds.length) {
+      await this.liderService.updateFinancialEvent(finEv.id, {
+        participantIds: mergedParticipants,
+        goalAmount: Math.max(finEv.goalAmount, finEv.perPersonAmount * mergedParticipants.length)
+      });
+    }
+
+    for (const yId of inviteYouthIds) {
+      const exists = this.liderService.youthPayments().find(
+        p => p.eventId === finEv.id && p.youthId === yId
+      );
+      if (!exists) {
+        try {
+          await this.liderService.updateYouthPayment(finEv.id, yId, 0);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  // --- Invites ---
+  getInvitesForEvent(eventId: string): EventInvite[] {
+    return this.invites().filter(i => i.event_id === eventId);
+  }
+
+  getYouthPaymentInfo(event: AgendaEvent, youthId: string): {
+    hasFinancialBox: boolean;
+    targetAmount: number;
+    paidAmount: number;
+    pendingAmount: number;
+    status: 'pago' | 'parcial' | 'pendente' | 'gratuito';
+  } {
+    const targetAmount = Math.max(0, Number(event.price_per_person) || 0);
+    if (!event.fin_event_id) {
+      return {
+        hasFinancialBox: false,
+        targetAmount,
+        paidAmount: 0,
+        pendingAmount: targetAmount,
+        status: targetAmount > 0 ? 'pendente' : 'gratuito'
+      };
+    }
+
+    const finEv = this.liderService.financialEvents().find(f => f.id === event.fin_event_id);
+    const effectiveTarget = finEv ? finEv.perPersonAmount : targetAmount;
+    const payment = this.liderService.youthPayments().find(
+      p => p.eventId === event.fin_event_id && p.youthId === youthId
+    );
+    const paidAmount = payment?.paidAmount ?? 0;
+    const pendingAmount = Math.max(0, effectiveTarget - paidAmount);
+
+    let status: 'pago' | 'parcial' | 'pendente' | 'gratuito' = 'pendente';
+    if (effectiveTarget <= 0) status = 'gratuito';
+    else if (paidAmount >= effectiveTarget) status = 'pago';
+    else if (paidAmount > 0) status = 'parcial';
+
+    return {
+      hasFinancialBox: true,
+      targetAmount: effectiveTarget,
+      paidAmount,
+      pendingAmount,
+      status
+    };
+  }
+
+  async inviteYouths(eventId: string, youthIds: string[]): Promise<number> {
+    if (!this.canEdit()) throw new Error('Visualizadores não podem convidar jovens.');
+    const orgId = this.getOrgId() || 'demo';
+    const existingIds = new Set(this.getInvitesForEvent(eventId).map(i => i.youth_id));
+    const toAdd = youthIds.filter(id => !existingIds.has(id));
+    if (toAdd.length === 0) return 0;
+
+    const client = this.supabaseService.getClient();
+    const added: EventInvite[] = [];
+
+    for (const youthId of toAdd) {
+      const localInvite: EventInvite = {
+        id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        org_id: orgId,
+        event_id: eventId,
+        youth_id: youthId,
+        rsvp_status: 'convidado',
+        authorization_ok: false,
+        note: '',
+        message_sent_at: null
+      };
+
+      if (client && orgId !== 'demo' && !eventId.startsWith('ag_') && !youthId.startsWith('y_')) {
+        await this.discoverSchema(client);
+        let saved = false;
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const payload: Record<string, unknown> = {
+            org_id: orgId,
+            event_id: eventId,
+            youth_id: youthId
+          };
+          const cRsvp = this.resolveCol('event_invites', ['rsvp_status', 'status']);
+          const cAuth = this.resolveCol('event_invites', ['authorization_ok', 'auth_ok']);
+          const cNote = this.resolveCol('event_invites', ['note', 'personal_note', 'recado']);
+          if (cRsvp) payload[cRsvp] = 'convidado';
+          if (cAuth) payload[cAuth] = false;
+          if (cNote) payload[cNote] = '';
+
+          const { data, error } = await client.from('event_invites').insert(payload).select().single();
+          if (!error && data) {
+            added.push(this.mapInviteRow(data as Record<string, unknown>, localInvite));
+            saved = true;
+            break;
+          }
+          if (error) {
+            const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+            if (match?.[1]) {
+              this.markUnsupported('event_invites', match[1]);
+              continue;
+            }
+            if (error.code === '23505') {
+              saved = true;
+              break;
+            }
+            throw new Error(translateSupabaseError(error, 'Erro ao adicionar convidado.'));
+          }
+        }
+        if (!saved) added.push(localInvite);
+      } else {
+        added.push(localInvite);
+      }
+    }
+
+    if (added.length > 0) {
+      this.invites.update(list => [...list, ...added]);
+      this.saveLocalCache(orgId);
+      await this.syncFinancialChargesForEvent(eventId);
+    }
+
+    return added.length;
+  }
+
+  async updateInvite(
+    inviteId: string,
+    patch: Partial<Pick<EventInvite, 'rsvp_status' | 'authorization_ok' | 'note' | 'message_sent_at'>>
+  ) {
+    if (!this.canEdit()) throw new Error('Visualizadores não podem alterar convites.');
+    const orgId = this.getOrgId();
+    const existing = this.invites().find(i => i.id === inviteId);
+    if (!existing) return;
+
+    const updated: EventInvite = { ...existing, ...patch };
+    this.invites.update(list => list.map(i => (i.id === inviteId ? updated : i)));
+    this.saveLocalCache(orgId);
+
+    const client = this.supabaseService.getClient();
+    if (client && !inviteId.startsWith('inv_') && orgId) {
+      await this.discoverSchema(client);
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const payload: Record<string, unknown> = {};
+        if (patch.rsvp_status !== undefined) {
+          const col = this.resolveCol('event_invites', ['rsvp_status', 'status']);
+          if (col) payload[col] = patch.rsvp_status;
+        }
+        if (patch.authorization_ok !== undefined) {
+          const col = this.resolveCol('event_invites', ['authorization_ok', 'auth_ok']);
+          if (col) payload[col] = patch.authorization_ok;
+        }
+        if (patch.note !== undefined) {
+          const col = this.resolveCol('event_invites', ['note', 'personal_note', 'recado']);
+          if (col) payload[col] = patch.note;
+        }
+        if ('message_sent_at' in patch) {
+          const col = this.resolveCol('event_invites', ['message_sent_at', 'sent_at']);
+          if (col) payload[col] = patch.message_sent_at;
+        }
+
+        if (Object.keys(payload).length === 0) break;
+
+        const { error } = await client
+          .from('event_invites')
+          .update(payload)
+          .eq('id', inviteId)
+          .eq('org_id', orgId);
+
+        if (!error) break;
+        const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+        if (match?.[1]) {
+          this.markUnsupported('event_invites', match[1]);
+          continue;
+        }
+        this.invites.update(list => list.map(i => (i.id === inviteId ? existing : i)));
+        this.saveLocalCache(orgId);
+        throw new Error(translateSupabaseError(error, 'Erro ao atualizar convite.'));
+      }
+    }
+  }
+
+  async removeInvite(inviteId: string) {
+    if (!this.canEdit()) return;
+    const orgId = this.getOrgId();
+    const prev = this.invites();
+    this.invites.update(list => list.filter(i => i.id !== inviteId));
+    this.saveLocalCache(orgId);
+
+    const client = this.supabaseService.getClient();
+    if (client && !inviteId.startsWith('inv_') && orgId) {
+      const { error } = await client.from('event_invites').delete().eq('id', inviteId).eq('org_id', orgId);
+      if (error) {
+        this.invites.set(prev);
+        this.saveLocalCache(orgId);
+        throw new Error(translateSupabaseError(error, 'Erro ao remover convidado.'));
+      }
+    }
+  }
+
+  // --- Message Templates ---
+  getTemplatesForEvent(eventId: string): MessageTemplate[] {
+    const orgId = this.getOrgId() || 'demo';
+    const saved = this.templates();
+    const eventSpecific = saved.filter(t => t.event_id === eventId);
+    const general = saved.filter(t => !t.event_id);
+
+    const combined: MessageTemplate[] = [...eventSpecific, ...general];
+
+    // Ensure the 4 required pre-populated defaults + confirmação always appear even before saving to DB
+    for (const preset of DEFAULT_TEMPLATES) {
+      const alreadyHasType = combined.some(t => t.template_type === preset.template_type);
+      if (!alreadyHasType) {
+        combined.push({
+          id: `preset_${preset.template_type}`,
+          org_id: orgId,
+          event_id: eventId,
+          template_type: preset.template_type,
+          title: preset.title,
+          content: preset.content,
+          isDefaultPreset: true
+        });
+      }
+    }
+
+    const order: Record<MessageTemplateType, number> = {
+      convite: 1,
+      lembrete: 2,
+      cobranca: 3,
+      confirmacao: 4,
+      pos_evento: 5,
+      personalizada: 6
+    };
+    return combined.sort((a, b) => (order[a.template_type] ?? 9) - (order[b.template_type] ?? 9));
+  }
+
+  async saveTemplate(input: {
+    id?: string;
+    event_id: string | null;
+    template_type: MessageTemplateType;
+    title: string;
+    content: string;
+  }): Promise<MessageTemplate> {
+    if (!this.canEdit()) throw new Error('Visualizadores não podem editar modelos.');
+    const orgId = this.getOrgId() || 'demo';
+    const isExistingReal = Boolean(input.id && !input.id.startsWith('preset_') && !input.id.startsWith('tpl_'));
+    const isExistingLocal = Boolean(input.id && input.id.startsWith('tpl_'));
+
+    const client = this.supabaseService.getClient();
+
+    if (client && orgId !== 'demo') {
+      await this.discoverSchema(client);
+      if (isExistingReal && input.id) {
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const payload: Record<string, unknown> = { event_id: input.event_id };
+          const cType = this.resolveCol('message_templates', ['template_type', 'type', 'tipo']);
+          const cTitle = this.resolveCol('message_templates', ['title', 'name']);
+          const cBody = this.resolveCol('message_templates', ['content', 'body', 'text', 'message']);
+          if (cType) payload[cType] = input.template_type;
+          if (cTitle) payload[cTitle] = input.title.trim();
+          if (cBody) payload[cBody] = input.content;
+
+          const { data, error } = await client
+            .from('message_templates')
+            .update(payload)
+            .eq('id', input.id)
+            .eq('org_id', orgId)
+            .select()
+            .single();
+
+          if (!error && data) {
+            const mapped = this.mapTemplateRow(data as Record<string, unknown>);
+            this.templates.update(list => list.map(t => (t.id === mapped.id ? mapped : t)));
+            this.saveLocalCache(orgId);
+            return mapped;
+          }
+          if (error) {
+            const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+            if (match?.[1]) {
+              this.markUnsupported('message_templates', match[1]);
+              continue;
+            }
+            throw new Error(translateSupabaseError(error, 'Erro ao atualizar modelo de mensagem.'));
+          }
+        }
+      } else {
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const payload: Record<string, unknown> = {
+            org_id: orgId,
+            event_id: input.event_id
+          };
+          const cType = this.resolveCol('message_templates', ['template_type', 'type', 'tipo']);
+          const cTitle = this.resolveCol('message_templates', ['title', 'name']);
+          const cBody = this.resolveCol('message_templates', ['content', 'body', 'text', 'message']);
+          if (cType) payload[cType] = input.template_type;
+          if (cTitle) payload[cTitle] = input.title.trim();
+          if (cBody) payload[cBody] = input.content;
+
+          const { data, error } = await client.from('message_templates').insert(payload).select().single();
+          if (!error && data) {
+            const mapped = this.mapTemplateRow(data as Record<string, unknown>);
+            this.templates.update(list => {
+              const filtered = input.id && isExistingLocal ? list.filter(t => t.id !== input.id) : list;
+              return [mapped, ...filtered];
+            });
+            this.saveLocalCache(orgId);
+            return mapped;
+          }
+          if (error) {
+            const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+            if (match?.[1]) {
+              this.markUnsupported('message_templates', match[1]);
+              continue;
+            }
+            throw new Error(translateSupabaseError(error, 'Erro ao salvar modelo de mensagem.'));
+          }
+        }
+      }
+    }
+
+    const localTpl: MessageTemplate = {
+      id: isExistingLocal && input.id ? input.id : 'tpl_' + Date.now(),
+      org_id: orgId,
+      event_id: input.event_id,
+      template_type: input.template_type,
+      title: input.title.trim(),
+      content: input.content
+    };
+    this.templates.update(list => {
+      const idx = list.findIndex(t => t.id === localTpl.id);
+      if (idx >= 0) {
+        const copy = [...list];
+        copy[idx] = localTpl;
+        return copy;
+      }
+      return [localTpl, ...list];
+    });
+    this.saveLocalCache(orgId);
+    return localTpl;
+  }
+
+  async deleteTemplate(templateId: string) {
+    if (!this.canEdit()) return;
+    if (templateId.startsWith('preset_')) return;
+    const orgId = this.getOrgId();
+    const client = this.supabaseService.getClient();
+    if (client && !templateId.startsWith('tpl_') && orgId) {
+      const { error } = await client.from('message_templates').delete().eq('id', templateId).eq('org_id', orgId);
+      if (error) {
+        throw new Error(translateSupabaseError(error, 'Erro ao excluir modelo.'));
+      }
+    }
+    this.templates.update(list => list.filter(t => t.id !== templateId));
+    this.saveLocalCache(orgId);
+  }
+
+  // --- Variable Substitution & WhatsApp ---
+  formatDateBr(dateStr: string): string {
+    if (!dateStr || !dateStr.includes('-')) return dateStr || 'A definir';
+    const [y, m, d] = dateStr.split('-');
+    if (!y || !m || !d) return dateStr;
+    return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+  }
+
+  formatCurrency(val: number): string {
+    return `R$ ${val.toFixed(2).replace('.', ',')}`;
+  }
+
+  renderMessage(templateText: string, event: AgendaEvent, youth?: Youth | null, invite?: EventInvite | null): string {
+    const firstName = youth ? youth.name.trim().split(/\s+/)[0] : 'Jovem';
+    const hora = event.start_time && event.end_time
+      ? `${event.start_time} às ${event.end_time}`
+      : event.start_time || 'A confirmar';
+
+    const priceVal = Number(event.price_per_person) || 0;
+    const payInfo = youth ? this.getYouthPaymentInfo(event, youth.id) : null;
+    const pendingVal = payInfo ? payInfo.pendingAmount : priceVal;
+
+    const pix = this.liderService.pixSettings();
+    const pixStr = pix.pixKey
+      ? (pix.receiverName ? `${pix.pixKey} (${pix.receiverName})` : pix.pixKey)
+      : 'Chave Pix da liderança';
+
+    const leaderName = this.supabaseService.getLeaderDisplayName().split(' ')[0] || 'Liderança';
+    const personalNote = invite?.note?.trim() ? `💬 ${invite.note.trim()}` : '';
+
+    const replacements: Record<string, string> = {
+      '{nome}': firstName,
+      '{evento}': event.title || 'Evento',
+      '{data}': this.formatDateBr(event.event_date),
+      '{hora}': hora,
+      '{local}': event.location || 'A definir',
+      '{ponto_encontro}': event.meeting_point || event.location || 'A combinar',
+      '{valor}': priceVal > 0 ? this.formatCurrency(priceVal) : 'Gratuito',
+      '{valor_pendente}': pendingVal > 0 ? this.formatCurrency(pendingVal) : 'Quitado',
+      '{prazo}': event.payment_deadline ? this.formatDateBr(event.payment_deadline) : 'Antes do evento',
+      '{levar}': event.what_to_bring || 'Bíblia e disposição',
+      '{pix}': pixStr,
+      '{lider}': leaderName,
+      '{recado}': personalNote
+    };
+
+    let result = templateText || '';
+    for (const [token, value] of Object.entries(replacements)) {
+      result = result.split(token).join(value);
+    }
+
+    // Clean up extra blank lines if {recado} was empty
+    return result.replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  buildWhatsAppUrl(phone: string, message: string): string {
+    const digits = normalizeWhatsAppDigits(phone);
+    if (!digits) {
+      return `https://wa.me/?text=${encodeURIComponent(message)}`;
+    }
+    return `https://wa.me/55${digits}?text=${encodeURIComponent(message)}`;
+  }
+
+  // --- Computed Stats & Cross-Module Queries ---
+  daysFromToday(dateStr: string): number | null {
+    if (!dateStr || !dateStr.includes('-')) return null;
+    const [y, m, d] = dateStr.split('-').map(Number);
+    if (!y || !m || !d) return null;
+    const now = new Date();
+    const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const targetZero = new Date(y, m - 1, d);
+    return Math.round((targetZero.getTime() - todayZero.getTime()) / 86400000);
+  }
+
+  getEventStats(event: AgendaEvent): EventStats {
+    const eventInvites = this.getInvitesForEvent(event.id);
+    const totalInvited = eventInvites.length;
+    const confirmedCount = eventInvites.filter(i => i.rsvp_status === 'confirmado').length;
+    const maybeCount = eventInvites.filter(i => i.rsvp_status === 'talvez').length;
+    const declinedCount = eventInvites.filter(i => i.rsvp_status === 'nao_vai').length;
+    const pendingResponseCount = eventInvites.filter(i => i.rsvp_status === 'convidado').length;
+
+    let paidCount = 0;
+    let partialCount = 0;
+    let unpaidCount = 0;
+    let missingAuthCount = 0;
+
+    for (const inv of eventInvites) {
+      if (event.requires_authorization && !inv.authorization_ok && inv.rsvp_status !== 'nao_vai') {
+        missingAuthCount += 1;
+      }
+      if (event.price_per_person > 0 && inv.rsvp_status !== 'nao_vai') {
+        const pay = this.getYouthPaymentInfo(event, inv.youth_id);
+        if (pay.status === 'pago') paidCount += 1;
+        else if (pay.status === 'parcial') {
+          partialCount += 1;
+          unpaidCount += 1;
+        } else {
+          unpaidCount += 1;
+        }
+      }
+    }
+
+    const confirmedPercent = totalInvited > 0 ? Math.round((confirmedCount / totalInvited) * 100) : 0;
+    const daysUntil = this.daysFromToday(event.event_date);
+    const paymentDeadlineDaysLeft = this.daysFromToday(event.payment_deadline);
+
+    const paymentDeadlineUrgent =
+      event.price_per_person > 0 &&
+      unpaidCount > 0 &&
+      paymentDeadlineDaysLeft !== null &&
+      paymentDeadlineDaysLeft >= 0 &&
+      paymentDeadlineDaysLeft < 3;
+
+    const authUrgent =
+      event.requires_authorization &&
+      missingAuthCount > 0 &&
+      daysUntil !== null &&
+      daysUntil >= 0 &&
+      daysUntil < 3;
+
+    return {
+      totalInvited,
+      confirmedCount,
+      maybeCount,
+      declinedCount,
+      pendingResponseCount,
+      paidCount,
+      partialCount,
+      unpaidCount,
+      missingAuthCount,
+      confirmedPercent,
+      daysUntil,
+      paymentDeadlineDaysLeft,
+      hasUrgentAlert: paymentDeadlineUrgent || authUrgent
+    };
+  }
+
+  upcomingEvents = computed(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    return [...this.events()]
+      .filter(e => e.status === 'Planejado' || e.status === 'Confirmado')
+      .filter(e => !e.event_date || e.event_date >= todayStr)
+      .sort((a, b) => (a.event_date || '9999').localeCompare(b.event_date || '9999'));
+  });
+
+  nextUpcomingEvent = computed(() => {
+    const list = this.upcomingEvents();
+    return list.length > 0 ? list[0] : null;
+  });
+
+  getEventsOnDate(dateStr: string): AgendaEvent[] {
+    if (!dateStr) return [];
+    return this.events().filter(
+      e => e.event_date === dateStr && e.status !== 'Cancelado'
+    );
+  }
+
+  getYouthEventsSummary(youthId: string): {
+    event: AgendaEvent;
+    invite: EventInvite;
+    paymentStatus: 'pago' | 'parcial' | 'pendente' | 'gratuito';
+    paidAmount: number;
+    pendingAmount: number;
+  }[] {
+    const youthInvites = this.invites().filter(i => i.youth_id === youthId);
+    const eventMap = new Map(this.events().map(e => [e.id, e]));
+    const rows: {
+      event: AgendaEvent;
+      invite: EventInvite;
+      paymentStatus: 'pago' | 'parcial' | 'pendente' | 'gratuito';
+      paidAmount: number;
+      pendingAmount: number;
+    }[] = [];
+
+    for (const inv of youthInvites) {
+      const ev = eventMap.get(inv.event_id);
+      if (!ev) continue;
+      const pay = this.getYouthPaymentInfo(ev, youthId);
+      rows.push({
+        event: ev,
+        invite: inv,
+        paymentStatus: pay.status,
+        paidAmount: pay.paidAmount,
+        pendingAmount: pay.pendingAmount
+      });
+    }
+
+    return rows.sort((a, b) => (b.event.event_date || '').localeCompare(a.event.event_date || ''));
+  }
+
+  // --- Calendar .ics Export ---
+  generateIcsForEvents(eventsToExport: AgendaEvent[]): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const now = new Date();
+    const stamp =
+      `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T` +
+      `${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
+
+    const clean = (s: string) => (s || '').replace(/[,;\\]/g, ' ').replace(/\r?\n/g, ' ');
+
+    const lines: string[] = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Lider Jovem//Eventos e Saidas//PT-BR',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH'
+    ];
+
+    for (const ev of eventsToExport) {
+      if (!ev.event_date || !ev.event_date.includes('-')) continue;
+      const [y, m, d] = ev.event_date.split('-').map(Number);
+      if (!y || !m || !d) continue;
+
+      const dateCompact = `${y}${pad(m)}${pad(d)}`;
+      const hasStart = /^\d{2}:\d{2}$/.test(ev.start_time || '');
+      const hasEnd = /^\d{2}:\d{2}$/.test(ev.end_time || '');
+
+      let dtStartLine = `DTSTART;VALUE=DATE:${dateCompact}`;
+      let dtEndLine = '';
+
+      if (hasStart) {
+        const [sh, sm] = ev.start_time.split(':').map(Number);
+        dtStartLine = `DTSTART:${dateCompact}T${pad(sh)}${pad(sm)}00`;
+        if (hasEnd) {
+          const [eh, em] = ev.end_time.split(':').map(Number);
+          dtEndLine = `DTEND:${dateCompact}T${pad(eh)}${pad(em)}00`;
+        } else {
+          const endHour = Math.min(23, sh + 2);
+          dtEndLine = `DTEND:${dateCompact}T${pad(endHour)}${pad(sm)}00`;
+        }
+      } else {
+        const nextDay = new Date(y, m - 1, d + 1);
+        const endCompact = `${nextDay.getFullYear()}${pad(nextDay.getMonth() + 1)}${pad(nextDay.getDate())}`;
+        dtEndLine = `DTEND;VALUE=DATE:${endCompact}`;
+      }
+
+      const descParts = [
+        `Tipo: ${ev.event_type}`,
+        ev.meeting_point ? `Ponto de encontro: ${clean(ev.meeting_point)}` : '',
+        ev.what_to_bring ? `O que levar: ${clean(ev.what_to_bring)}` : '',
+        ev.price_per_person > 0 ? `Valor: ${this.formatCurrency(ev.price_per_person)}` : 'Gratuito',
+        ev.description ? clean(ev.description) : ''
+      ].filter(Boolean);
+
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:event-${ev.id}@liderjovem.app`,
+        `DTSTAMP:${stamp}`,
+        dtStartLine,
+        dtEndLine,
+        `SUMMARY:${clean(ev.title)}`,
+        ...(ev.location ? [`LOCATION:${clean(ev.location)}`] : []),
+        `DESCRIPTION:${descParts.join(' | ')}`,
+        'END:VEVENT'
+      );
+    }
+
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n');
+  }
+}

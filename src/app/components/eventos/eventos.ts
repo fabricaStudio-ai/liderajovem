@@ -1,0 +1,1955 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  viewChild
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AGENDA_EVENT_STATUSES,
+  AGENDA_EVENT_TYPES,
+  AgendaEvent,
+  AgendaEventStatus,
+  AgendaEventType,
+  EventInvite,
+  EventsService,
+  InviteRsvpStatus,
+  MESSAGE_PLACEHOLDERS,
+  MESSAGE_TEMPLATE_TYPES,
+  MessageTemplate,
+  MessageTemplateType
+} from '../../services/events.service';
+import { LiderJovemService, Youth } from '../../services/lider-jovem.service';
+import { ToastService } from '../../services/toast.service';
+import { ConfettiService } from '../../services/confetti.service';
+import { UiIcon } from '../../ui/ui-icon';
+import { UiAvatar } from '../../ui/ui-avatar';
+import { UiButton } from '../../ui/ui-button';
+import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
+import { UiEmptyState } from '../../ui/ui-empty-state';
+import { UiChip } from '../../ui/ui-chip';
+
+type EventListFilter = 'proximos' | 'realizados' | 'cancelados';
+type EventDetailTab = 'painel' | 'convidados' | 'mensagens';
+type GuestFilter = 'todos' | InviteRsvpStatus | 'faltam_autorizacao';
+type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-eventos',
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    UiIcon,
+    UiAvatar,
+    UiButton,
+    UiBottomSheet,
+    UiEmptyState,
+    UiChip
+  ],
+  host: {
+    '(window:focus)': 'handleWindowReturn()',
+    '(document:visibilitychange)': 'handleVisibilityReturn()'
+  },
+  template: `
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-5 print:hidden">
+      <!-- Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-xs uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-400 font-bold">
+            Agenda & Programação
+          </span>
+          <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Eventos e Saídas
+          </h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+          @if (upcomingEventsCount() > 0) {
+            <app-ui-button variant="outline" size="sm" icon="download" (clicked)="exportAllUpcomingIcs()">
+              .ics
+            </app-ui-button>
+          }
+          @if (canEdit()) {
+            <app-ui-button variant="primary" size="md" icon="plus" (clicked)="openCreateEventModal()">
+              Novo Evento
+            </app-ui-button>
+          }
+        </div>
+      </div>
+
+      <!-- Filter Chips -->
+      <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <app-ui-chip [active]="listFilter() === 'proximos'" tone="indigo" icon="calendar" (clicked)="listFilter.set('proximos')">
+          Próximos ({{ counts().proximos }})
+        </app-ui-chip>
+        <app-ui-chip [active]="listFilter() === 'realizados'" tone="emerald" icon="check-circle-2" (clicked)="listFilter.set('realizados')">
+          Realizados ({{ counts().realizados }})
+        </app-ui-chip>
+        <app-ui-chip [active]="listFilter() === 'cancelados'" tone="rose" icon="x" (clicked)="listFilter.set('cancelados')">
+          Cancelados ({{ counts().cancelados }})
+        </app-ui-chip>
+      </div>
+
+      <!-- Events List -->
+      @if (filteredEvents().length === 0) {
+        <app-ui-empty-state
+          variant="attendance"
+          [title]="emptyTitle()"
+          [description]="emptyDescription()"
+          [ctaLabel]="canEdit() && listFilter() === 'proximos' ? 'Criar primeiro evento' : null"
+          ctaIcon="plus"
+          (ctaClick)="openCreateEventModal()"
+        />
+      } @else {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          @for (ev of filteredEvents(); track ev.id) {
+            @let stats = getStats(ev);
+            @let dateBadge = getDateBadgeParts(ev.event_date);
+            <div class="lj-card lj-card-hover p-5 flex flex-col justify-between gap-4">
+              <div class="space-y-3.5">
+                <!-- Top Row: Date Block + Title + Badges -->
+                <div class="flex items-start gap-3.5">
+                  <div class="w-14 h-16 rounded-2xl lj-gradient-primary text-white flex flex-col items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(109,93,251,0.28)]">
+                    <span class="font-display text-xl font-extrabold leading-none tabular-nums">{{ dateBadge.day }}</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider mt-1 opacity-90">{{ dateBadge.month }}</span>
+                  </div>
+
+                  <div class="min-w-0 flex-1 space-y-1.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300">
+                        {{ ev.event_type }}
+                      </span>
+                      <span [class]="statusPillClass(ev.status)">
+                        {{ ev.status }}
+                      </span>
+                      @if (ev.status !== 'Cancelado' && ev.status !== 'Realizado' && stats.daysUntil !== null) {
+                        <span
+                          class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums"
+                          [class]="stats.daysUntil === 0
+                            ? 'bg-[#E8B84A] text-[#0A0F1E]'
+                            : stats.daysUntil > 0 && stats.daysUntil <= 3
+                              ? 'bg-[#F59E0B]/15 text-amber-700 dark:text-amber-300'
+                              : 'bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300'"
+                        >
+                          {{ formatCountdown(stats.daysUntil) }}
+                        </span>
+                      }
+                    </div>
+
+                    <h2 class="font-display font-extrabold text-slate-900 dark:text-white text-lg leading-snug line-clamp-2">
+                      {{ ev.title }}
+                    </h2>
+
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      @if (ev.start_time) {
+                        <span class="inline-flex items-center gap-1 tabular-nums">
+                          <app-ui-icon name="clock" [size]="13" />
+                          {{ ev.start_time }}@if (ev.end_time) { - {{ ev.end_time }} }
+                        </span>
+                      }
+                      @if (ev.location) {
+                        <span class="inline-flex items-center gap-1 truncate max-w-[180px]">
+                          <app-ui-icon name="map-pin" [size]="13" />
+                          {{ ev.location }}
+                        </span>
+                      }
+                      @if (ev.price_per_person > 0) {
+                        <span class="inline-flex items-center gap-1 font-bold text-[#22C55E] tabular-nums">
+                          <app-ui-icon name="banknote" [size]="13" />
+                          {{ ev.price_per_person | currency:'BRL':'symbol':'1.2-2' }}
+                        </span>
+                      } @else {
+                        <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Gratuito</span>
+                      }
+                    </div>
+                  </div>
+
+                  @if (canEdit()) {
+                    <button
+                      type="button"
+                      (click)="openEditEventModal(ev)"
+                      class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer shrink-0"
+                      title="Editar evento"
+                      aria-label="Editar evento"
+                    >
+                      <app-ui-icon name="pencil" [size]="16" />
+                    </button>
+                  }
+                </div>
+
+                <!-- Urgent Alert Banner (Payment deadline < 3d or missing authorizations) -->
+                @if (stats.hasUrgentAlert && ev.status !== 'Cancelado' && ev.status !== 'Realizado') {
+                  <div class="p-2.5 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200 font-semibold">
+                    <app-ui-icon name="alert-triangle" [size]="15" iconClass="text-[#F59E0B] shrink-0" />
+                    <span class="truncate">
+                      @if (stats.paymentDeadlineDaysLeft !== null && stats.paymentDeadlineDaysLeft < 3 && stats.unpaidCount > 0) {
+                        Prazo de pagamento próximo · {{ stats.unpaidCount }} pendente(s)
+                      } @else {
+                        Faltam {{ stats.missingAuthCount }} autorização(ões) dos responsáveis
+                      }
+                    </span>
+                  </div>
+                }
+
+                <!-- Capacity & Confirmations Progress -->
+                <div class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.05] space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                      <strong>{{ stats.confirmedCount }}</strong> confirmados de {{ stats.totalInvited }} convidados
+                      @if (ev.max_capacity) {
+                        <span class="text-slate-400"> · Vagas: {{ ev.max_capacity }}</span>
+                      }
+                    </span>
+                    <span class="font-extrabold text-[#6D5DFB] dark:text-indigo-400 tabular-nums">
+                      {{ stats.confirmedPercent }}%
+                    </span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden">
+                    <div
+                      class="h-full rounded-full lj-gradient-primary transition-all duration-300"
+                      [style.width.%]="stats.confirmedPercent"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card Footer Actions -->
+              <div class="flex items-center gap-2 pt-1">
+                <app-ui-button variant="primary" size="sm" [fullWidth]="true" icon="users" (clicked)="openEventDetail(ev, 'convidados')">
+                  Gerenciar
+                </app-ui-button>
+                <app-ui-button variant="emerald" size="sm" icon="send" (clicked)="openEventDetail(ev, 'mensagens')">
+                  Mensagens
+                </app-ui-button>
+                <button
+                  type="button"
+                  (click)="exportEventIcs(ev)"
+                  class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#6D5DFB]/15 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
+                  title="Exportar para o calendário (.ics)"
+                  aria-label="Exportar para o calendário"
+                >
+                  <app-ui-icon name="download" [size]="16" />
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Bottom Sheet: Create / Edit Event -->
+      @if (showEventFormModal()) {
+        <app-ui-bottom-sheet
+          [title]="editingEventId() ? 'Editar Evento' : 'Novo Evento / Saída'"
+          subtitle="Agenda dos Jovens"
+          size="lg"
+          (closed)="closeEventFormModal()"
+        >
+          <form [formGroup]="eventForm" (submit)="$event.preventDefault(); saveEvent()" class="space-y-4">
+            <div class="lj-field">
+              <input id="evTitle" type="text" formControlName="title" placeholder=" " class="lj-field-input" />
+              <label for="evTitle" class="lj-field-label">Título do Evento *</label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="lj-field">
+                <select id="evType" formControlName="event_type" class="lj-field-input">
+                  @for (t of eventTypes; track t) {
+                    <option [value]="t">{{ t }}</option>
+                  }
+                </select>
+                <label for="evType" class="lj-field-label">Tipo *</label>
+              </div>
+
+              <div class="lj-field">
+                <select id="evStatus" formControlName="status" class="lj-field-input">
+                  @for (s of eventStatuses; track s) {
+                    <option [value]="s">{{ s }}</option>
+                  }
+                </select>
+                <label for="evStatus" class="lj-field-label">Status *</label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="lj-field">
+                <input id="evDate" type="date" formControlName="event_date" class="lj-field-input" />
+                <label for="evDate" class="lj-field-label">Data *</label>
+              </div>
+              <div class="lj-field">
+                <input id="evStart" type="time" formControlName="start_time" placeholder=" " class="lj-field-input" />
+                <label for="evStart" class="lj-field-label">Horário início</label>
+              </div>
+              <div class="lj-field">
+                <input id="evEnd" type="time" formControlName="end_time" placeholder=" " class="lj-field-input" />
+                <label for="evEnd" class="lj-field-label">Horário fim</label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="lj-field">
+                <input id="evLocation" type="text" formControlName="location" placeholder=" " class="lj-field-input" />
+                <label for="evLocation" class="lj-field-label">Local</label>
+              </div>
+              <div class="lj-field">
+                <input id="evMeetPoint" type="text" formControlName="meeting_point" placeholder=" " class="lj-field-input" />
+                <label for="evMeetPoint" class="lj-field-label">Ponto de encontro</label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="lj-field">
+                <input id="evPrice" type="number" step="0.01" min="0" formControlName="price_per_person" placeholder=" " class="lj-field-input tabular-nums" />
+                <label for="evPrice" class="lj-field-label">Valor por pessoa (R$)</label>
+              </div>
+              <div class="lj-field">
+                <input id="evDeadline" type="date" formControlName="payment_deadline" class="lj-field-input" />
+                <label for="evDeadline" class="lj-field-label">Prazo de pagamento</label>
+              </div>
+              <div class="lj-field">
+                <input id="evCap" type="number" min="1" formControlName="max_capacity" placeholder=" " class="lj-field-input tabular-nums" />
+                <label for="evCap" class="lj-field-label">Limite de vagas</label>
+              </div>
+            </div>
+
+            <div class="lj-field">
+              <input id="evBring" type="text" formControlName="what_to_bring" placeholder=" " class="lj-field-input" />
+              <label for="evBring" class="lj-field-label">O que levar (ex.: Bíblia, garrafa de água, documento)</label>
+            </div>
+
+            <div class="lj-field">
+              <textarea id="evDesc" rows="3" formControlName="description" placeholder=" " class="lj-field-input min-h-[88px]"></textarea>
+              <label for="evDesc" class="lj-field-label">Descrição e detalhes</label>
+            </div>
+
+            <!-- Requires Authorization Toggle -->
+            <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-xs">
+              <div class="flex items-center gap-2.5">
+                <app-ui-icon name="shield-alert" [size]="18" iconClass="text-[#F59E0B]" />
+                <div>
+                  <span class="font-bold text-slate-800 dark:text-slate-100 block">Exigir autorização dos responsáveis</span>
+                  <span class="text-[11px] text-slate-500 dark:text-slate-400">Mostra selo "Autorização OK" por jovem e filtro de pendências</span>
+                </div>
+              </div>
+              <input type="checkbox" formControlName="requires_authorization" class="w-5 h-5 accent-[#6D5DFB] shrink-0" />
+            </label>
+
+            <!-- Financial Box Creation Option -->
+            @if (!editingEventHasFinBox()) {
+              <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-[#22C55E]/30 cursor-pointer text-xs">
+                <div class="flex items-center gap-2.5">
+                  <app-ui-icon name="wallet" [size]="18" iconClass="text-[#22C55E]" />
+                  <div>
+                    <span class="font-bold text-slate-800 dark:text-slate-100 block">Criar caixa financeiro deste evento</span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Gera evento no Caixa e cobranças automáticas para os convidados</span>
+                  </div>
+                </div>
+                <input type="checkbox" formControlName="create_fin_box" class="w-5 h-5 accent-[#22C55E] shrink-0" />
+              </label>
+            } @else {
+              <div class="p-3 rounded-2xl bg-[#22C55E]/10 border border-[#22C55E]/30 flex items-center gap-2 text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
+                <app-ui-icon name="check-circle-2" [size]="16" />
+                <span>Caixa financeiro já vinculado a este evento.</span>
+              </div>
+            }
+          </form>
+
+          <div sheet-footer class="flex gap-3">
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" [disabled]="saving()" (clicked)="closeEventFormModal()">
+              Cancelar
+            </app-ui-button>
+            <app-ui-button variant="primary" size="md" [fullWidth]="true" [loading]="saving()" (clicked)="saveEvent()">
+              {{ saving() ? 'Salvando...' : (editingEventId() ? 'Salvar Alterações' : 'Criar Evento') }}
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Bottom Sheet: Event Detail (Painel, Convidados, Mensagens) -->
+      @if (selectedEvent(); as ev) {
+        @let stats = getStats(ev);
+        @let invites = currentEventInvites();
+        <app-ui-bottom-sheet
+          [title]="ev.title"
+          [subtitle]="ev.event_type + ' · ' + formatDateBr(ev.event_date)"
+          size="lg"
+          (closed)="closeDetailModal()"
+        >
+          <div sheet-header-actions class="flex items-center gap-1.5">
+            <button
+              type="button"
+              (click)="exportEventIcs(ev)"
+              class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer"
+              title="Exportar .ics"
+              aria-label="Exportar para o calendário"
+            >
+              <app-ui-icon name="download" [size]="17" />
+            </button>
+            @if (canEdit()) {
+              <app-ui-button variant="secondary" size="sm" icon="pencil" (clicked)="openEditEventModal(ev)">
+                Editar
+              </app-ui-button>
+            }
+            @if (isAdmin()) {
+              <button
+                type="button"
+                (click)="askDeleteEvent(ev)"
+                class="w-9 h-9 rounded-full hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                title="Excluir evento"
+                aria-label="Excluir evento"
+              >
+                <app-ui-icon name="trash-2" [size]="17" />
+              </button>
+            }
+          </div>
+
+          <div class="space-y-4">
+            <!-- Sub-navigation inside Detail -->
+            <div class="flex bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl gap-1">
+              <button
+                type="button"
+                (click)="detailTab.set('convidados')"
+                [class.bg-white]="detailTab() === 'convidados'"
+                [class.dark:bg-[#1A2440]]="detailTab() === 'convidados'"
+                [class.shadow-sm]="detailTab() === 'convidados'"
+                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+              >
+                Convidados ({{ invites.length }})
+              </button>
+              <button
+                type="button"
+                (click)="detailTab.set('painel')"
+                [class.bg-white]="detailTab() === 'painel'"
+                [class.dark:bg-[#1A2440]]="detailTab() === 'painel'"
+                [class.shadow-sm]="detailTab() === 'painel'"
+                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+              >
+                Painel
+              </button>
+              <button
+                type="button"
+                (click)="detailTab.set('mensagens')"
+                [class.bg-white]="detailTab() === 'mensagens'"
+                [class.dark:bg-[#1A2440]]="detailTab() === 'mensagens'"
+                [class.shadow-sm]="detailTab() === 'mensagens'"
+                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+              >
+                Mensagens
+              </button>
+            </div>
+
+            <!-- TAB 1: PAINEL DO EVENTO -->
+            @if (detailTab() === 'painel') {
+              <div class="space-y-4 text-xs">
+                <!-- 4 Metrics Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div class="p-3.5 rounded-2xl bg-[#22C55E]/10 border border-[#22C55E]/25">
+                    <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 block">Confirmados</span>
+                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ stats.confirmedCount }}
+                    </span>
+                  </div>
+                  <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.06]">
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Sem resposta</span>
+                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ stats.pendingResponseCount }}
+                    </span>
+                  </div>
+                  <div class="p-3.5 rounded-2xl bg-[#6D5DFB]/10 border border-[#6D5DFB]/25">
+                    <span class="text-[11px] font-semibold text-[#6D5DFB] dark:text-indigo-300 block">Pagos</span>
+                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ ev.price_per_person > 0 ? stats.paidCount : 'Grátis' }}
+                    </span>
+                  </div>
+                  <div class="p-3.5 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/25">
+                    <span class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 block">Faltam autoriz.</span>
+                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ ev.requires_authorization ? stats.missingAuthCount : 'N/A' }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Event Logistics Summary -->
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <span class="text-slate-400 block">Data e Horário</span>
+                      <strong class="text-slate-900 dark:text-white">
+                        {{ formatDateBr(ev.event_date) }}
+                        @if (ev.start_time) { · {{ ev.start_time }} }
+                        @if (ev.end_time) { às {{ ev.end_time }} }
+                      </strong>
+                    </div>
+                    <div>
+                      <span class="text-slate-400 block">Local</span>
+                      <strong class="text-slate-900 dark:text-white">{{ ev.location || 'A definir' }}</strong>
+                    </div>
+                    <div>
+                      <span class="text-slate-400 block">Ponto de encontro</span>
+                      <strong class="text-slate-900 dark:text-white">{{ ev.meeting_point || 'A combinar' }}</strong>
+                    </div>
+                    <div>
+                      <span class="text-slate-400 block">Valor & Prazo</span>
+                      <strong class="text-slate-900 dark:text-white tabular-nums">
+                        {{ ev.price_per_person > 0 ? (ev.price_per_person | currency:'BRL':'symbol':'1.2-2') : 'Gratuito' }}
+                        @if (ev.payment_deadline) { · até {{ formatDateBr(ev.payment_deadline) }} }
+                      </strong>
+                    </div>
+                    @if (ev.what_to_bring) {
+                      <div class="sm:col-span-2">
+                        <span class="text-slate-400 block">O que levar</span>
+                        <strong class="text-slate-900 dark:text-white">{{ ev.what_to_bring }}</strong>
+                      </div>
+                    }
+                    @if (ev.description) {
+                      <div class="sm:col-span-2 pt-2 border-t border-slate-200/60 dark:border-white/[0.06]">
+                        <span class="text-slate-400 block">Descrição</span>
+                        <p class="text-slate-700 dark:text-slate-200 whitespace-pre-line mt-0.5 leading-relaxed">{{ ev.description }}</p>
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <!-- Financial Link Action -->
+                <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-[#22C55E]/30 flex flex-wrap items-center justify-between gap-3">
+                  <div class="space-y-0.5">
+                    <div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <app-ui-icon name="wallet" [size]="16" iconClass="text-[#22C55E]" />
+                      <span>Caixa Financeiro do Evento</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600 dark:text-slate-300">
+                      @if (ev.fin_event_id) {
+                        Vinculado ao módulo Financeiro ({{ stats.paidCount }} pagos · {{ stats.unpaidCount }} pendentes).
+                      } @else {
+                        Crie um caixa vinculado para gerar cobranças automáticas e controlar entradas e saídas.
+                      }
+                    </p>
+                  </div>
+                  @if (ev.fin_event_id) {
+                    <app-ui-button variant="emerald" size="sm" icon="external-link" (clicked)="goToFinanceModule()">
+                      Abrir no Caixa
+                    </app-ui-button>
+                  } @else if (canEdit()) {
+                    <app-ui-button variant="emerald" size="sm" icon="wallet" [loading]="creatingFinBox()" (clicked)="createFinancialBox(ev.id)">
+                      Criar caixa financeiro
+                    </app-ui-button>
+                  }
+                </div>
+
+                <!-- Share / Print / Calendar Actions -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <app-ui-button variant="outline" size="md" icon="share-2" [fullWidth]="true" (clicked)="shareEventListWhatsApp(ev)">
+                    Lista p/ WhatsApp
+                  </app-ui-button>
+                  <app-ui-button variant="outline" size="md" icon="printer" [fullWidth]="true" (clicked)="printEventList()">
+                    Imprimir Lista
+                  </app-ui-button>
+                  <app-ui-button variant="outline" size="md" icon="download" [fullWidth]="true" (clicked)="exportEventIcs(ev)">
+                    Calendário (.ics)
+                  </app-ui-button>
+                </div>
+
+                @if (clipboardFallbackText()) {
+                  <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-slate-700 dark:text-slate-200">Texto para WhatsApp</span>
+                      <button type="button" (click)="clipboardFallbackText.set(null)" class="text-slate-400 hover:text-slate-600 text-xs cursor-pointer">Fechar</button>
+                    </div>
+                    <textarea readonly rows="5" class="w-full p-2.5 rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-slate-200">{{ clipboardFallbackText() }}</textarea>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- TAB 2: CONVIDADOS E CONFIRMAÇÃO -->
+            @if (detailTab() === 'convidados') {
+              <div class="space-y-4 text-xs">
+                <!-- Add Guests Toolbar -->
+                @if (canEdit()) {
+                  <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="font-bold text-slate-800 dark:text-slate-100">Convidar jovens</span>
+                      <div class="flex flex-wrap gap-1.5">
+                        <app-ui-button variant="primary" size="sm" icon="users" (clicked)="inviteAllActive(ev.id)">
+                          Todos ativos
+                        </app-ui-button>
+                        <app-ui-button variant="outline" size="sm" icon="user-plus" (clicked)="openInvitePickerModal(ev.id)">
+                          Por grupo ou individual
+                        </app-ui-button>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <!-- Guest Filters -->
+                <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  <app-ui-chip [active]="guestFilter() === 'todos'" tone="indigo" (clicked)="guestFilter.set('todos')">
+                    Todos ({{ invites.length }})
+                  </app-ui-chip>
+                  <app-ui-chip [active]="guestFilter() === 'confirmado'" tone="emerald" (clicked)="guestFilter.set('confirmado')">
+                    Confirmados ({{ stats.confirmedCount }})
+                  </app-ui-chip>
+                  <app-ui-chip [active]="guestFilter() === 'convidado'" tone="amber" (clicked)="guestFilter.set('convidado')">
+                    Convidados ({{ stats.pendingResponseCount }})
+                  </app-ui-chip>
+                  <app-ui-chip [active]="guestFilter() === 'talvez'" tone="cyan" (clicked)="guestFilter.set('talvez')">
+                    Talvez ({{ stats.maybeCount }})
+                  </app-ui-chip>
+                  <app-ui-chip [active]="guestFilter() === 'nao_vai'" tone="rose" (clicked)="guestFilter.set('nao_vai')">
+                    Não vai ({{ stats.declinedCount }})
+                  </app-ui-chip>
+                  @if (ev.requires_authorization) {
+                    <app-ui-chip [active]="guestFilter() === 'faltam_autorizacao'" tone="gold" icon="shield-alert" (clicked)="guestFilter.set('faltam_autorizacao')">
+                      Faltam autorizações ({{ stats.missingAuthCount }})
+                    </app-ui-chip>
+                  }
+                </div>
+
+                @if (filteredInvites().length === 0) {
+                  <div class="text-center py-8 text-slate-400">
+                    @if (invites.length === 0) {
+                      Nenhum jovem convidado ainda. Use os botões acima para convidar.
+                    } @else {
+                      Nenhum convidado neste filtro.
+                    }
+                  </div>
+                } @else {
+                  <div class="space-y-2.5">
+                    @for (row of filteredInvites(); track row.invite.id) {
+                      @let y = row.youth;
+                      @let inv = row.invite;
+                      @let pay = row.payment;
+                      <div class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
+                        <div class="flex items-start justify-between gap-2.5">
+                          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <app-ui-avatar [name]="y ? y.name : 'Jovem removido'" size="sm" tone="indigo" />
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-bold text-slate-900 dark:text-white text-sm truncate">
+                                  {{ y ? y.name : 'Jovem removido' }}
+                                </span>
+                                @if (inv.message_sent_at) {
+                                  <span class="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#22C55E]">
+                                    <app-ui-icon name="check-check" [size]="12" />
+                                    Enviado
+                                  </span>
+                                }
+                              </div>
+                              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap">
+                                <span>{{ y?.cellGroup || 'Sem grupo' }}</span>
+                                @if (ev.price_per_person > 0) {
+                                  <span>·</span>
+                                  <span
+                                    class="font-bold tabular-nums"
+                                    [class]="pay.status === 'pago'
+                                      ? 'text-[#22C55E]'
+                                      : pay.status === 'parcial'
+                                        ? 'text-[#F59E0B]'
+                                        : 'text-[#EF4444]'"
+                                  >
+                                    @if (pay.status === 'pago') {
+                                      Pago ({{ pay.paidAmount | currency:'BRL':'symbol':'1.0-0' }})
+                                    } @else if (pay.status === 'parcial') {
+                                      Parcial (falta {{ pay.pendingAmount | currency:'BRL':'symbol':'1.2-2' }})
+                                    } @else {
+                                      Pendente ({{ pay.pendingAmount | currency:'BRL':'symbol':'1.2-2' }})
+                                    }
+                                  </span>
+                                }
+                              </div>
+                            </div>
+                          </div>
+
+                          <div class="flex items-center gap-1 shrink-0">
+                            @if (ev.requires_authorization) {
+                              <button
+                                type="button"
+                                [disabled]="!canEdit()"
+                                (click)="toggleAuthOk(inv)"
+                                class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer disabled:cursor-default"
+                                [class]="inv.authorization_ok
+                                  ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
+                                  : 'bg-[#F59E0B]/15 text-amber-800 dark:text-amber-300 border border-[#F59E0B]/30'"
+                              >
+                                <app-ui-icon [name]="inv.authorization_ok ? 'check-circle-2' : 'shield-alert'" [size]="13" />
+                                <span>{{ inv.authorization_ok ? 'Autorização OK' : 'Sem autoriz.' }}</span>
+                              </button>
+                            }
+
+                            @if (canEdit()) {
+                              <button
+                                type="button"
+                                (click)="openPersonalNoteModal(inv, y?.name || 'Jovem')"
+                                class="w-8 h-8 rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer"
+                                title="Recado pessoal ({recado})"
+                              >
+                                <app-ui-icon name="file-text" [size]="14" />
+                              </button>
+                              <button
+                                type="button"
+                                (click)="removeInvite(inv.id)"
+                                class="w-8 h-8 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                                title="Remover convidado"
+                              >
+                                <app-ui-icon name="x" [size]="14" />
+                              </button>
+                            }
+                          </div>
+                        </div>
+
+                        @if (inv.note) {
+                          <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-[11px] text-slate-600 dark:text-slate-300">
+                            <strong class="text-[#6D5DFB] dark:text-indigo-300">Recado:</strong> {{ inv.note }}
+                          </div>
+                        }
+
+                        <!-- One-tap RSVP Status Switcher + Quick Payment -->
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <div class="grid grid-cols-4 gap-1 flex-1 min-w-[240px]">
+                            @for (opt of rsvpOptions; track opt.key) {
+                              <button
+                                type="button"
+                                [disabled]="!canEdit()"
+                                (click)="setRsvp(inv, opt.key)"
+                                class="py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer disabled:cursor-default text-center truncate"
+                                [class]="inv.rsvp_status === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
+                              >
+                                {{ opt.label }}
+                              </button>
+                            }
+                          </div>
+
+                          @if (canEdit() && ev.price_per_person > 0 && ev.fin_event_id && pay.status !== 'pago' && y) {
+                            <button
+                              type="button"
+                              (click)="markInvitePaid(ev, y)"
+                              class="px-2.5 py-1.5 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                            >
+                              <app-ui-icon name="check" [size]="13" />
+                              <span>Marcar pago</span>
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- TAB 3: MENSAGENS PERSONALIZADAS & FILA WHATSAPP -->
+            @if (detailTab() === 'mensagens') {
+              <div class="space-y-4 text-xs">
+                <!-- Template Chips -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-slate-700 dark:text-slate-200">Modelos de mensagem</span>
+                    @if (canEdit()) {
+                      <button
+                        type="button"
+                        (click)="createNewBlankTemplate(ev.id)"
+                        class="text-xs font-bold text-[#6D5DFB] dark:text-indigo-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <app-ui-icon name="plus" [size]="13" />
+                        <span>Novo modelo</span>
+                      </button>
+                    }
+                  </div>
+
+                  <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                    @for (tpl of currentEventTemplates(); track tpl.id) {
+                      <app-ui-chip
+                        [active]="selectedTemplateId() === tpl.id"
+                        tone="indigo"
+                        (clicked)="selectTemplate(tpl)"
+                      >
+                        {{ tpl.title }}
+                        @if (!tpl.event_id) {
+                          <span class="opacity-75 text-[10px]">· Geral</span>
+                        }
+                      </app-ui-chip>
+                    }
+                  </div>
+                </div>
+
+                <!-- Template Editor -->
+                <form [formGroup]="templateForm" (submit)="$event.preventDefault(); saveTemplate(ev.id, false)" class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="lj-field">
+                      <select id="tplType" formControlName="template_type" class="lj-field-input">
+                        @for (tt of templateTypes; track tt.key) {
+                          <option [value]="tt.key">{{ tt.label }}</option>
+                        }
+                      </select>
+                      <label for="tplType" class="lj-field-label">Tipo de mensagem</label>
+                    </div>
+                    <div class="lj-field">
+                      <input id="tplTitle" type="text" formControlName="title" placeholder=" " class="lj-field-input" />
+                      <label for="tplTitle" class="lj-field-label">Título do modelo</label>
+                    </div>
+                  </div>
+
+                  <!-- Clickable Placeholders -->
+                  @if (canEdit()) {
+                    <div class="space-y-1.5">
+                      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+                        Toque para inserir campo automático no texto:
+                      </span>
+                      <div class="flex flex-wrap gap-1.5">
+                        @for (ph of placeholders; track ph.token) {
+                          <button
+                            type="button"
+                            (click)="insertPlaceholder(ph.token)"
+                            class="px-2 py-1 rounded-lg bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#6D5DFB] text-[11px] font-mono font-bold text-[#6D5DFB] dark:text-indigo-300 transition cursor-pointer"
+                            [title]="ph.label"
+                          >
+                            {{ ph.token }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+
+                  <div>
+                    <textarea
+                      #templateTextarea
+                      formControlName="content"
+                      [readonly]="!canEdit()"
+                      rows="5"
+                      class="w-full p-3.5 rounded-2xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:border-[#6D5DFB]"
+                      placeholder="Escreva a mensagem usando {nome}, {evento}, {data}, {hora}, {local}..."
+                    ></textarea>
+                  </div>
+
+                  @if (canEdit()) {
+                    <div class="flex flex-wrap gap-2">
+                      <app-ui-button variant="primary" size="sm" icon="check" [loading]="savingTemplate()" (clicked)="saveTemplate(ev.id, false)">
+                        Salvar neste evento
+                      </app-ui-button>
+                      <app-ui-button variant="outline" size="sm" icon="copy" [loading]="savingTemplate()" (clicked)="saveTemplate(ev.id, true)">
+                        Salvar como modelo geral
+                      </app-ui-button>
+                    </div>
+                  }
+                </form>
+
+                <!-- Live Preview Card -->
+                <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-[#0F241D] border border-[#22C55E]/30 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                      <app-ui-icon name="eye" [size]="15" />
+                      <span>Pré-visualização ao vivo</span>
+                    </span>
+                    @if (invites.length > 0) {
+                      <select
+                        [value]="previewYouthId() || invites[0].youth_id"
+                        (change)="previewYouthId.set($any($event.target).value)"
+                        class="px-2.5 py-1 rounded-xl bg-white dark:bg-[#131A2E] border border-emerald-300/60 dark:border-white/10 text-xs text-slate-800 dark:text-white"
+                      >
+                        @for (inv of invites; track inv.id) {
+                          <option [value]="inv.youth_id">{{ getYouthName(inv.youth_id) }}</option>
+                        }
+                      </select>
+                    }
+                  </div>
+                  <p class="text-xs text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed bg-white/80 dark:bg-black/20 p-3 rounded-xl">
+                    {{ livePreviewText() }}
+                  </p>
+                </div>
+
+                <!-- Interactive "Enviar para todos" Send Queue -->
+                <div class="p-4 rounded-2xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] space-y-3">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <h3 class="font-display font-bold text-slate-900 dark:text-white text-sm flex items-center gap-1.5">
+                        <app-ui-icon name="send" [size]="16" iconClass="text-[#22C55E]" />
+                        <span>Enviar para todos (fila guiada)</span>
+                      </h3>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Abre um jovem por vez no WhatsApp e marca como enviado ao retornar.
+                      </p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] font-bold text-[11px] tabular-nums">
+                      {{ queueEntries().length }} na fila
+                    </span>
+                  </div>
+
+                  <!-- Queue Filter Chips -->
+                  <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                    <app-ui-chip [active]="queueFilter() === 'todos'" tone="indigo" (clicked)="setQueueFilter('todos')">
+                      Todos
+                    </app-ui-chip>
+                    <app-ui-chip [active]="queueFilter() === 'nao_respondeu'" tone="amber" (clicked)="setQueueFilter('nao_respondeu')">
+                      Só não respondeu
+                    </app-ui-chip>
+                    <app-ui-chip [active]="queueFilter() === 'nao_pagou'" tone="rose" (clicked)="setQueueFilter('nao_pagou')">
+                      Só não pagou
+                    </app-ui-chip>
+                    <app-ui-chip [active]="queueFilter() === 'confirmados'" tone="emerald" (clicked)="setQueueFilter('confirmados')">
+                      Só confirmados
+                    </app-ui-chip>
+                  </div>
+
+                  @if (queueEntries().length === 0) {
+                    <p class="text-center py-4 text-slate-400">Nenhum convidado encontrado para este filtro de envio.</p>
+                  } @else if (queueComplete()) {
+                    <div class="p-4 rounded-2xl bg-[#22C55E]/10 border border-[#22C55E]/30 text-center space-y-2">
+                      <div class="w-10 h-10 mx-auto rounded-full bg-[#22C55E] text-white flex items-center justify-center">
+                        <app-ui-icon name="check-check" [size]="18" />
+                      </div>
+                      <div class="font-bold text-slate-900 dark:text-white text-sm">Fila concluída!</div>
+                      <p class="text-slate-500 dark:text-slate-400">Você percorreu todos os jovens desta seleção.</p>
+                      <app-ui-button variant="secondary" size="sm" icon="rotate-ccw" (clicked)="restartQueue()">
+                        Reiniciar fila
+                      </app-ui-button>
+                    </div>
+                  } @else if (currentQueueItem(); as qItem) {
+                    <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <app-ui-avatar [name]="qItem.youth.name" size="sm" tone="emerald" />
+                          <div class="min-w-0">
+                            <div class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ qItem.youth.name }}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              Jovem {{ clampedQueueIndex() + 1 }} de {{ queueEntries().length }}
+                              @if (qItem.invite.message_sent_at) {
+                                · <span class="text-[#22C55E] font-bold">Já enviado</span>
+                              }
+                            </div>
+                          </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
+                          {{ rsvpLabel(qItem.invite.rsvp_status) }}
+                        </span>
+                      </div>
+
+                      <p class="text-[11px] text-slate-700 dark:text-slate-200 whitespace-pre-line bg-white dark:bg-[#0A0F1E] p-3 rounded-xl border border-slate-200/60 dark:border-white/[0.05] max-h-36 overflow-y-auto">
+                        {{ qItem.renderedMessage }}
+                      </p>
+
+                      <div class="flex flex-wrap gap-2">
+                        <a
+                          [href]="qItem.whatsappUrl"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          (click)="onQueueWhatsAppClick(qItem.invite.id)"
+                          class="flex-1 py-2.5 px-4 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition min-h-[42px]"
+                        >
+                          <app-ui-icon name="message-circle" [size]="16" />
+                          <span>Abrir WhatsApp</span>
+                        </a>
+
+                        @if (canEdit()) {
+                          <app-ui-button variant="primary" size="sm" icon="check" (clicked)="markQueueSentAndNext(qItem.invite.id)">
+                            Enviado e próximo
+                          </app-ui-button>
+                        }
+                        <app-ui-button variant="secondary" size="sm" icon="skip-forward" (clicked)="skipQueueNext()">
+                          Pular
+                        </app-ui-button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Bottom Sheet: Invite Picker (Group / Individual) -->
+      @if (showInvitePicker()) {
+        <app-ui-bottom-sheet
+          title="Escolher Convidados"
+          subtitle="Por grupo ou individual"
+          size="md"
+          [zIndex]="70"
+          (closed)="showInvitePicker.set(false)"
+        >
+          <div class="space-y-4 text-xs">
+            @if (availableGroups().length > 0) {
+              <div class="space-y-1.5">
+                <span class="font-bold text-slate-700 dark:text-slate-200 block">Selecionar por grupo / célula</span>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (g of availableGroups(); track g) {
+                    <app-ui-chip [active]="false" tone="indigo" icon="users" (clicked)="selectGroupInPicker(g)">
+                      + {{ g }}
+                    </app-ui-chip>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="lj-field">
+              <input id="invSearch" type="text" [formControl]="inviteSearchControl" placeholder=" " class="lj-field-input" />
+              <label for="invSearch" class="lj-field-label">Buscar jovem</label>
+            </div>
+
+            <div class="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+              @for (y of pickerYouths(); track y.id) {
+                @let alreadyInvited = alreadyInvitedSet().has(y.id);
+                @let picked = pickerSelectedIds().has(y.id);
+                <button
+                  type="button"
+                  [disabled]="alreadyInvited"
+                  (click)="togglePickerYouth(y.id)"
+                  class="w-full p-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                  [class]="picked || alreadyInvited
+                    ? 'bg-[#6D5DFB]/10 border-[#6D5DFB]/40 text-slate-900 dark:text-white'
+                    : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/[0.06] text-slate-700 dark:text-slate-200'"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <app-ui-avatar [name]="y.name" size="sm" tone="indigo" />
+                    <div class="min-w-0">
+                      <div class="font-bold truncate">{{ y.name }}</div>
+                      <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ y.cellGroup }}</div>
+                    </div>
+                  </div>
+                  @if (alreadyInvited) {
+                    <span class="text-[10px] font-bold text-[#22C55E]">Já convidado</span>
+                  } @else {
+                    <app-ui-icon [name]="picked ? 'check-square' : 'square'" [size]="18" [iconClass]="picked ? 'text-[#6D5DFB]' : 'text-slate-400'" />
+                  }
+                </button>
+              }
+            </div>
+          </div>
+
+          <div sheet-footer class="flex gap-2.5">
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="showInvitePicker.set(false)">
+              Cancelar
+            </app-ui-button>
+            <app-ui-button
+              variant="primary"
+              size="md"
+              [fullWidth]="true"
+              [disabled]="pickerSelectedIds().size === 0"
+              [loading]="savingInvites()"
+              (clicked)="confirmPickerInvites()"
+            >
+              Convidar ({{ pickerSelectedIds().size }})
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Bottom Sheet: Personal Note ({recado}) -->
+      @if (editingNoteTarget(); as noteTarget) {
+        <app-ui-bottom-sheet
+          [title]="noteTarget.youthName"
+          subtitle="Recado Pessoal ({recado})"
+          size="sm"
+          [zIndex]="75"
+          (closed)="editingNoteTarget.set(null)"
+        >
+          <div class="space-y-3">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Este recado entra automaticamente no lugar de <code class="font-mono text-[#6D5DFB]">&#123;recado&#125;</code> quando você enviar mensagens para este jovem.
+            </p>
+            <div class="lj-field">
+              <textarea id="invNoteTxt" [formControl]="personalNoteControl" rows="3" placeholder=" " class="lj-field-input min-h-[96px]"></textarea>
+              <label for="invNoteTxt" class="lj-field-label">Recado para {{ noteTarget.youthName }}</label>
+            </div>
+          </div>
+
+          <div sheet-footer class="flex gap-2.5">
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="editingNoteTarget.set(null)">
+              Cancelar
+            </app-ui-button>
+            <app-ui-button variant="primary" size="md" [fullWidth]="true" (clicked)="savePersonalNote()">
+              Salvar recado
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Bottom Sheet: Delete Event Confirmation -->
+      @if (eventToDelete(); as target) {
+        <app-ui-bottom-sheet
+          title="Excluir evento?"
+          subtitle="Ação irreversível"
+          size="sm"
+          [zIndex]="80"
+          (closed)="eventToDelete.set(null)"
+        >
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Isso removerá <strong>{{ target.title }}</strong>, a lista de convidados e modelos exclusivos deste evento.
+          </p>
+
+          <div sheet-footer class="flex gap-2.5">
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="eventToDelete.set(null)">
+              Cancelar
+            </app-ui-button>
+            <app-ui-button variant="danger" size="md" [fullWidth]="true" (clicked)="confirmDeleteEvent()">
+              Excluir definitivamente
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+    </div>
+
+    <!-- Dedicated Print View for Guest List -->
+    @if (selectedEvent(); as printEv) {
+      <div class="hidden print:block p-6 text-black bg-white space-y-4">
+        <div class="border-b pb-3">
+          <h1 class="text-2xl font-bold">{{ printEv.title }}</h1>
+          <p class="text-sm">
+            {{ printEv.event_type }} · {{ formatDateBr(printEv.event_date) }}
+            @if (printEv.start_time) { · {{ printEv.start_time }} }
+            @if (printEv.location) { · Local: {{ printEv.location }} }
+          </p>
+        </div>
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="border-b font-bold">
+              <th class="py-2 pr-3">#</th>
+              <th class="py-2 pr-3">Nome</th>
+              <th class="py-2 pr-3">Grupo</th>
+              <th class="py-2 pr-3">Resposta</th>
+              @if (printEv.requires_authorization) {
+                <th class="py-2 pr-3">Autorização</th>
+              }
+              @if (printEv.price_per_person > 0) {
+                <th class="py-2">Pagamento</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of currentEventGuestRows(); track row.invite.id; let idx = $index) {
+              <tr class="border-b">
+                <td class="py-1.5 pr-3">{{ idx + 1 }}</td>
+                <td class="py-1.5 pr-3 font-medium">{{ row.youth ? row.youth.name : 'Jovem removido' }}</td>
+                <td class="py-1.5 pr-3">{{ row.youth?.cellGroup || '-' }}</td>
+                <td class="py-1.5 pr-3">{{ rsvpLabel(row.invite.rsvp_status) }}</td>
+                @if (printEv.requires_authorization) {
+                  <td class="py-1.5 pr-3">{{ row.invite.authorization_ok ? 'OK' : 'Pendente' }}</td>
+                }
+                @if (printEv.price_per_person > 0) {
+                  <td class="py-1.5">{{ row.payment.status === 'pago' ? 'Pago' : 'Pendente' }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  `
+})
+export class EventosComponent {
+  private eventsService = inject(EventsService);
+  private liderService = inject(LiderJovemService);
+  private toastService = inject(ToastService);
+  private confetti = inject(ConfettiService);
+
+  templateTextareaRef = viewChild<ElementRef<HTMLTextAreaElement>>('templateTextarea');
+
+  canEdit = this.eventsService.canEdit;
+  isAdmin = this.eventsService.isAdmin;
+
+  readonly eventTypes: AgendaEventType[] = AGENDA_EVENT_TYPES;
+  readonly eventStatuses: AgendaEventStatus[] = AGENDA_EVENT_STATUSES;
+  readonly templateTypes = MESSAGE_TEMPLATE_TYPES;
+  readonly placeholders = MESSAGE_PLACEHOLDERS;
+  readonly rsvpOptions: { key: InviteRsvpStatus; label: string; activeClass: string }[] = [
+    { key: 'convidado', label: 'Convidado', activeClass: 'bg-amber-500 text-slate-950' },
+    { key: 'confirmado', label: 'Confirmado', activeClass: 'bg-[#22C55E] text-white' },
+    { key: 'talvez', label: 'Talvez', activeClass: 'bg-sky-500 text-white' },
+    { key: 'nao_vai', label: 'Não vai', activeClass: 'bg-[#EF4444] text-white' }
+  ];
+
+  listFilter = signal<EventListFilter>('proximos');
+  showEventFormModal = signal(false);
+  editingEventId = signal<string | null>(null);
+  editingEventHasFinBox = signal(false);
+  saving = signal(false);
+  creatingFinBox = signal(false);
+
+  selectedEventId = signal<string | null>(null);
+  detailTab = signal<EventDetailTab>('convidados');
+  guestFilter = signal<GuestFilter>('todos');
+  eventToDelete = signal<AgendaEvent | null>(null);
+
+  // Invite picker modal
+  showInvitePicker = signal(false);
+  pickerEventId = signal<string | null>(null);
+  inviteSearchControl = new FormControl('', { nonNullable: true });
+  inviteSearchText = signal('');
+  pickerSelectedIds = signal<Set<string>>(new Set());
+  savingInvites = signal(false);
+
+  // Personal note modal
+  editingNoteTarget = signal<{ inviteId: string; youthName: string } | null>(null);
+  personalNoteControl = new FormControl('', { nonNullable: true });
+
+  // Messaging & Queue state
+  selectedTemplateId = signal<string>('');
+  previewYouthId = signal<string | null>(null);
+  templateTextSignal = signal<string>('');
+  savingTemplate = signal(false);
+  queueFilter = signal<QueueFilter>('todos');
+  queueIndex = signal<number>(0);
+  pendingSentInviteId = signal<string | null>(null);
+  clipboardFallbackText = signal<string | null>(null);
+
+  eventForm = new FormGroup({
+    title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    event_type: new FormControl<AgendaEventType>('Passeio', { nonNullable: true }),
+    event_date: new FormControl(new Date().toISOString().split('T')[0], { nonNullable: true, validators: [Validators.required] }),
+    start_time: new FormControl('19:00', { nonNullable: true }),
+    end_time: new FormControl('22:00', { nonNullable: true }),
+    location: new FormControl('', { nonNullable: true }),
+    meeting_point: new FormControl('', { nonNullable: true }),
+    price_per_person: new FormControl(0, { nonNullable: true }),
+    payment_deadline: new FormControl('', { nonNullable: true }),
+    what_to_bring: new FormControl('', { nonNullable: true }),
+    description: new FormControl('', { nonNullable: true }),
+    requires_authorization: new FormControl(false, { nonNullable: true }),
+    max_capacity: new FormControl<number | null>(null),
+    status: new FormControl<AgendaEventStatus>('Planejado', { nonNullable: true }),
+    create_fin_box: new FormControl(false, { nonNullable: true })
+  });
+
+  templateForm = new FormGroup({
+    template_type: new FormControl<MessageTemplateType>('convite', { nonNullable: true }),
+    title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    content: new FormControl('', { nonNullable: true, validators: [Validators.required] })
+  });
+
+  constructor() {
+    this.inviteSearchControl.valueChanges.subscribe(v => this.inviteSearchText.set(v));
+    this.templateForm.controls.content.valueChanges.subscribe(v => this.templateTextSignal.set(v));
+
+    effect(() => {
+      const req = this.eventsService.requestedEventAction();
+      if (!req) return;
+      const ev = this.eventsService.events().find(e => e.id === req.eventId);
+      if (ev) {
+        this.openEventDetail(ev, req.tab || 'mensagens', req.templateType);
+        this.eventsService.clearRequestedAction();
+      }
+    });
+  }
+
+  counts = computed(() => {
+    const all = this.eventsService.events();
+    return {
+      proximos: all.filter(e => e.status === 'Planejado' || e.status === 'Confirmado').length,
+      realizados: all.filter(e => e.status === 'Realizado').length,
+      cancelados: all.filter(e => e.status === 'Cancelado').length
+    };
+  });
+
+  upcomingEventsCount = computed(() => this.eventsService.upcomingEvents().length);
+
+  filteredEvents = computed(() => {
+    const f = this.listFilter();
+    const list = this.eventsService.events().filter(e => {
+      if (f === 'proximos') return e.status === 'Planejado' || e.status === 'Confirmado';
+      if (f === 'realizados') return e.status === 'Realizado';
+      return e.status === 'Cancelado';
+    });
+    return [...list].sort((a, b) => (a.event_date || '9999').localeCompare(b.event_date || '9999'));
+  });
+
+  selectedEvent = computed(() => {
+    const id = this.selectedEventId();
+    if (!id) return null;
+    return this.eventsService.events().find(e => e.id === id) || null;
+  });
+
+  currentEventInvites = computed(() => {
+    const ev = this.selectedEvent();
+    if (!ev) return [];
+    return this.eventsService.getInvitesForEvent(ev.id);
+  });
+
+  currentEventGuestRows = computed(() => {
+    const ev = this.selectedEvent();
+    if (!ev) return [];
+    const youthMap = new Map(this.liderService.youths().map(y => [y.id, y]));
+    return this.currentEventInvites()
+      .map(invite => ({
+        invite,
+        youth: youthMap.get(invite.youth_id) || null,
+        payment: this.eventsService.getYouthPaymentInfo(ev, invite.youth_id)
+      }))
+      .sort((a, b) => (a.youth?.name || '').localeCompare(b.youth?.name || ''));
+  });
+
+  filteredInvites = computed(() => {
+    const f = this.guestFilter();
+    const ev = this.selectedEvent();
+    return this.currentEventGuestRows().filter(row => {
+      if (f === 'todos') return true;
+      if (f === 'faltam_autorizacao') {
+        return Boolean(ev?.requires_authorization) && !row.invite.authorization_ok && row.invite.rsvp_status !== 'nao_vai';
+      }
+      return row.invite.rsvp_status === f;
+    });
+  });
+
+  currentEventTemplates = computed(() => {
+    const ev = this.selectedEvent();
+    if (!ev) return [];
+    return this.eventsService.getTemplatesForEvent(ev.id);
+  });
+
+  livePreviewText = computed(() => {
+    const ev = this.selectedEvent();
+    if (!ev) return '';
+    const invites = this.currentEventInvites();
+    const pId = this.previewYouthId() || invites[0]?.youth_id || null;
+    const youth = pId ? this.liderService.youths().find(y => y.id === pId) || null : null;
+    const invite = pId ? invites.find(i => i.youth_id === pId) || null : null;
+    return this.eventsService.renderMessage(this.templateTextSignal(), ev, youth, invite);
+  });
+
+  queueEntries = computed(() => {
+    const ev = this.selectedEvent();
+    if (!ev) return [];
+    const qFilter = this.queueFilter();
+    const tplText = this.templateTextSignal();
+
+    return this.currentEventGuestRows()
+      .filter((row): row is { invite: EventInvite; youth: Youth; payment: ReturnType<EventsService['getYouthPaymentInfo']> } => Boolean(row.youth))
+      .filter(row => {
+        if (qFilter === 'nao_respondeu') return row.invite.rsvp_status === 'convidado';
+        if (qFilter === 'nao_pagou') return row.payment.status !== 'pago' && row.payment.status !== 'gratuito' && row.invite.rsvp_status !== 'nao_vai';
+        if (qFilter === 'confirmados') return row.invite.rsvp_status === 'confirmado';
+        return true;
+      })
+      .map(row => {
+        const renderedMessage = this.eventsService.renderMessage(tplText, ev, row.youth, row.invite);
+        return {
+          ...row,
+          renderedMessage,
+          whatsappUrl: this.eventsService.buildWhatsAppUrl(row.youth.whatsapp, renderedMessage)
+        };
+      });
+  });
+
+  queueComplete = computed(() => {
+    const entries = this.queueEntries();
+    return entries.length > 0 && this.queueIndex() >= entries.length;
+  });
+
+  clampedQueueIndex = computed(() => {
+    const entries = this.queueEntries();
+    if (entries.length === 0) return 0;
+    return Math.min(this.queueIndex(), entries.length - 1);
+  });
+
+  currentQueueItem = computed(() => {
+    const entries = this.queueEntries();
+    if (entries.length === 0 || this.queueIndex() >= entries.length) return null;
+    return entries[this.queueIndex()];
+  });
+
+  // Invite picker helpers
+  availableGroups = computed(() => {
+    const set = new Set(this.liderService.activeYouths().map(y => y.cellGroup).filter(Boolean));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  });
+
+  alreadyInvitedSet = computed(() => {
+    const evId = this.pickerEventId();
+    if (!evId) return new Set<string>();
+    return new Set(this.eventsService.getInvitesForEvent(evId).map(i => i.youth_id));
+  });
+
+  pickerYouths = computed(() => {
+    const q = this.inviteSearchText().toLowerCase().trim();
+    return this.liderService.activeYouths()
+      .filter(y => !q || y.name.toLowerCase().includes(q) || y.cellGroup.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+
+  getStats(ev: AgendaEvent) {
+    return this.eventsService.getEventStats(ev);
+  }
+
+  formatDateBr(dateStr: string): string {
+    return this.eventsService.formatDateBr(dateStr);
+  }
+
+  getDateBadgeParts(dateStr: string): { day: string; month: string } {
+    if (!dateStr || !dateStr.includes('-')) return { day: '--', month: '---' };
+    const [, m, d] = dateStr.split('-');
+    const months = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+    const mIdx = Math.max(0, Math.min(11, Number(m) - 1));
+    return { day: (d || '--').padStart(2, '0'), month: months[mIdx] || '---' };
+  }
+
+  formatCountdown(days: number): string {
+    if (days === 0) return 'Hoje!';
+    if (days === 1) return 'Amanhã';
+    if (days > 1) return `Faltam ${days} dias`;
+    const ago = Math.abs(days);
+    return ago === 1 ? 'Há 1 dia' : `Há ${ago} dias`;
+  }
+
+  statusPillClass(status: AgendaEventStatus): string {
+    const base = 'px-2 py-0.5 rounded-full text-[10px] font-bold';
+    switch (status) {
+      case 'Confirmado': return `${base} bg-[#22C55E]/15 text-[#22C55E]`;
+      case 'Realizado': return `${base} bg-sky-500/15 text-sky-600 dark:text-sky-300`;
+      case 'Cancelado': return `${base} bg-[#EF4444]/15 text-[#EF4444]`;
+      default: return `${base} bg-amber-500/15 text-amber-700 dark:text-amber-300`;
+    }
+  }
+
+  rsvpLabel(status: InviteRsvpStatus): string {
+    switch (status) {
+      case 'confirmado': return 'Confirmado';
+      case 'talvez': return 'Talvez';
+      case 'nao_vai': return 'Não vai';
+      default: return 'Convidado';
+    }
+  }
+
+  getYouthName(youthId: string): string {
+    return this.liderService.youths().find(y => y.id === youthId)?.name || 'Jovem';
+  }
+
+  emptyTitle(): string {
+    const f = this.listFilter();
+    if (f === 'realizados') return 'Nenhum evento realizado';
+    if (f === 'cancelados') return 'Nenhum evento cancelado';
+    return 'Nenhum evento próximo cadastrado';
+  }
+
+  emptyDescription(): string {
+    const f = this.listFilter();
+    if (f === 'proximos') {
+      return 'Organize retiros, passeios, cinemas e cultos especiais com lista de presença, autorizações e disparo no WhatsApp.';
+    }
+    return 'Os eventos com este status aparecerão aqui automaticamente.';
+  }
+
+  // --- Create / Edit Event Modal ---
+  openCreateEventModal() {
+    if (!this.canEdit()) return;
+    this.editingEventId.set(null);
+    this.editingEventHasFinBox.set(false);
+    this.eventForm.reset({
+      title: '',
+      event_type: 'Passeio',
+      event_date: new Date().toISOString().split('T')[0],
+      start_time: '19:00',
+      end_time: '22:00',
+      location: '',
+      meeting_point: '',
+      price_per_person: 0,
+      payment_deadline: '',
+      what_to_bring: '',
+      description: '',
+      requires_authorization: false,
+      max_capacity: null,
+      status: 'Planejado',
+      create_fin_box: false
+    });
+    this.showEventFormModal.set(true);
+  }
+
+  openEditEventModal(ev: AgendaEvent) {
+    if (!this.canEdit()) return;
+    this.editingEventId.set(ev.id);
+    this.editingEventHasFinBox.set(Boolean(ev.fin_event_id));
+    this.eventForm.reset({
+      title: ev.title,
+      event_type: ev.event_type,
+      event_date: ev.event_date,
+      start_time: ev.start_time,
+      end_time: ev.end_time,
+      location: ev.location,
+      meeting_point: ev.meeting_point,
+      price_per_person: ev.price_per_person,
+      payment_deadline: ev.payment_deadline,
+      what_to_bring: ev.what_to_bring,
+      description: ev.description,
+      requires_authorization: ev.requires_authorization,
+      max_capacity: ev.max_capacity,
+      status: ev.status,
+      create_fin_box: false
+    });
+    this.showEventFormModal.set(true);
+  }
+
+  closeEventFormModal() {
+    this.showEventFormModal.set(false);
+    this.editingEventId.set(null);
+  }
+
+  async saveEvent() {
+    if (this.eventForm.invalid) {
+      this.toastService.error('Informe pelo menos o título e a data do evento.');
+      return;
+    }
+    const v = this.eventForm.getRawValue();
+    this.saving.set(true);
+    try {
+      const editId = this.editingEventId();
+      const capVal = v.max_capacity !== null && String(v.max_capacity).trim() !== '' ? Number(v.max_capacity) : null;
+
+      if (editId) {
+        await this.eventsService.updateEvent(editId, {
+          title: v.title,
+          event_type: v.event_type,
+          event_date: v.event_date,
+          start_time: v.start_time,
+          end_time: v.end_time,
+          location: v.location,
+          meeting_point: v.meeting_point,
+          price_per_person: Number(v.price_per_person) || 0,
+          payment_deadline: v.payment_deadline,
+          what_to_bring: v.what_to_bring,
+          description: v.description,
+          requires_authorization: v.requires_authorization,
+          max_capacity: capVal,
+          status: v.status
+        });
+        if (v.create_fin_box && !this.editingEventHasFinBox()) {
+          await this.eventsService.createFinancialBoxForEvent(editId);
+        }
+        this.closeEventFormModal();
+        this.toastService.success('Evento atualizado!');
+      } else {
+        const created = await this.eventsService.createEvent({
+          title: v.title,
+          event_type: v.event_type,
+          event_date: v.event_date,
+          start_time: v.start_time,
+          end_time: v.end_time,
+          location: v.location,
+          meeting_point: v.meeting_point,
+          price_per_person: Number(v.price_per_person) || 0,
+          payment_deadline: v.payment_deadline,
+          what_to_bring: v.what_to_bring,
+          description: v.description,
+          requires_authorization: v.requires_authorization,
+          max_capacity: capVal,
+          status: v.status,
+          fin_event_id: null
+        });
+        if (v.create_fin_box) {
+          await this.eventsService.createFinancialBoxForEvent(created.id);
+        }
+        this.closeEventFormModal();
+        this.toastService.success('Evento criado!');
+        this.openEventDetail(created, 'convidados');
+      }
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao salvar evento.');
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  // --- Event Detail ---
+  openEventDetail(ev: AgendaEvent, tab: EventDetailTab = 'convidados', preferredTemplateType?: MessageTemplateType) {
+    this.selectedEventId.set(ev.id);
+    this.detailTab.set(tab);
+    this.guestFilter.set('todos');
+    this.clipboardFallbackText.set(null);
+    this.queueIndex.set(0);
+    this.pendingSentInviteId.set(null);
+
+    const templates = this.eventsService.getTemplatesForEvent(ev.id);
+    const chosen = preferredTemplateType
+      ? templates.find(t => t.template_type === preferredTemplateType) || templates[0]
+      : templates[0];
+    if (chosen) {
+      this.selectTemplate(chosen);
+    }
+  }
+
+  closeDetailModal() {
+    this.selectedEventId.set(null);
+    this.pendingSentInviteId.set(null);
+  }
+
+  askDeleteEvent(ev: AgendaEvent) {
+    if (!this.isAdmin()) return;
+    this.eventToDelete.set(ev);
+  }
+
+  async confirmDeleteEvent() {
+    const ev = this.eventToDelete();
+    if (!ev || !this.isAdmin()) return;
+    try {
+      await this.eventsService.deleteEvent(ev.id);
+      if (this.selectedEventId() === ev.id) {
+        this.selectedEventId.set(null);
+      }
+      this.eventToDelete.set(null);
+      this.toastService.success('Evento excluído!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao excluir evento.');
+    }
+  }
+
+  // --- Financial Box Link ---
+  async createFinancialBox(eventId: string) {
+    if (!this.canEdit()) return;
+    this.creatingFinBox.set(true);
+    try {
+      await this.eventsService.createFinancialBoxForEvent(eventId);
+      this.toastService.success('Caixa financeiro criado e cobranças geradas!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao criar caixa financeiro.');
+    } finally {
+      this.creatingFinBox.set(false);
+    }
+  }
+
+  goToFinanceModule() {
+    this.closeDetailModal();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('navigate-tab', { detail: 'financeiro' }));
+    }
+  }
+
+  async markInvitePaid(ev: AgendaEvent, youth: Youth) {
+    if (!this.canEdit() || !ev.fin_event_id) return;
+    try {
+      await this.liderService.updateYouthPayment(ev.fin_event_id, youth.id, Number(ev.price_per_person) || 0);
+      this.toastService.success(`Pagamento de ${youth.name.split(' ')[0]} registrado!`);
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao registrar pagamento.');
+    }
+  }
+
+  // --- Invites & RSVP ---
+  async inviteAllActive(eventId: string) {
+    if (!this.canEdit()) return;
+    const ids = this.liderService.activeYouths().map(y => y.id);
+    if (ids.length === 0) {
+      this.toastService.info('Nenhum jovem ativo cadastrado.');
+      return;
+    }
+    try {
+      const added = await this.eventsService.inviteYouths(eventId, ids);
+      if (added === 0) {
+        this.toastService.info('Todos os jovens ativos já estão na lista.');
+      } else {
+        this.toastService.success(`${added} jovem(ns) convidado(s)!`);
+      }
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao convidar jovens.');
+    }
+  }
+
+  openInvitePickerModal(eventId: string) {
+    if (!this.canEdit()) return;
+    this.pickerEventId.set(eventId);
+    this.inviteSearchControl.setValue('');
+    this.pickerSelectedIds.set(new Set());
+    this.showInvitePicker.set(true);
+  }
+
+  selectGroupInPicker(group: string) {
+    const already = this.alreadyInvitedSet();
+    const next = new Set(this.pickerSelectedIds());
+    for (const y of this.liderService.activeYouths()) {
+      if (y.cellGroup === group && !already.has(y.id)) {
+        next.add(y.id);
+      }
+    }
+    this.pickerSelectedIds.set(next);
+  }
+
+  togglePickerYouth(youthId: string) {
+    const next = new Set(this.pickerSelectedIds());
+    if (next.has(youthId)) next.delete(youthId);
+    else next.add(youthId);
+    this.pickerSelectedIds.set(next);
+  }
+
+  async confirmPickerInvites() {
+    const evId = this.pickerEventId();
+    const ids = Array.from(this.pickerSelectedIds());
+    if (!evId || ids.length === 0) return;
+    this.savingInvites.set(true);
+    try {
+      const count = await this.eventsService.inviteYouths(evId, ids);
+      this.showInvitePicker.set(false);
+      this.toastService.success(`${count} convidado(s) adicionado(s)!`);
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao adicionar convidados.');
+    } finally {
+      this.savingInvites.set(false);
+    }
+  }
+
+  async setRsvp(inv: EventInvite, status: InviteRsvpStatus) {
+    if (!this.canEdit()) return;
+    try {
+      await this.eventsService.updateInvite(inv.id, { rsvp_status: status });
+      if (status === 'confirmado') {
+        this.confetti.burst(0.5, 0.35);
+      }
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao atualizar confirmação.');
+    }
+  }
+
+  async toggleAuthOk(inv: EventInvite) {
+    if (!this.canEdit()) return;
+    try {
+      await this.eventsService.updateInvite(inv.id, { authorization_ok: !inv.authorization_ok });
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao atualizar autorização.');
+    }
+  }
+
+  openPersonalNoteModal(inv: EventInvite, youthName: string) {
+    if (!this.canEdit()) return;
+    this.editingNoteTarget.set({ inviteId: inv.id, youthName });
+    this.personalNoteControl.setValue(inv.note || '');
+  }
+
+  async savePersonalNote() {
+    const target = this.editingNoteTarget();
+    if (!target || !this.canEdit()) return;
+    try {
+      await this.eventsService.updateInvite(target.inviteId, {
+        note: this.personalNoteControl.value.trim()
+      });
+      this.editingNoteTarget.set(null);
+      this.toastService.success('Recado pessoal salvo!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao salvar recado.');
+    }
+  }
+
+  async removeInvite(inviteId: string) {
+    if (!this.canEdit()) return;
+    try {
+      await this.eventsService.removeInvite(inviteId);
+      this.toastService.success('Convidado removido.');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao remover convidado.');
+    }
+  }
+
+  // --- Messaging & Queue ---
+  selectTemplate(tpl: MessageTemplate) {
+    this.selectedTemplateId.set(tpl.id);
+    this.templateForm.reset({
+      template_type: tpl.template_type,
+      title: tpl.title,
+      content: tpl.content
+    });
+    this.templateTextSignal.set(tpl.content);
+  }
+
+  createNewBlankTemplate(eventId: string) {
+    this.selectedTemplateId.set('');
+    this.templateForm.reset({
+      template_type: 'personalizada',
+      title: 'Nova mensagem personalizada',
+      content: 'Oi, {nome}! Sobre o *{evento}* ({data}, às {hora} em {local}): '
+    });
+    this.templateTextSignal.set(this.templateForm.controls.content.value);
+    if (!eventId) return;
+  }
+
+  insertPlaceholder(token: string) {
+    const ta = this.templateTextareaRef()?.nativeElement;
+    const cur = this.templateForm.controls.content.value;
+    if (ta) {
+      const start = ta.selectionStart ?? cur.length;
+      const end = ta.selectionEnd ?? cur.length;
+      const next = cur.slice(0, start) + token + cur.slice(end);
+      this.templateForm.controls.content.setValue(next);
+      this.templateTextSignal.set(next);
+      setTimeout(() => {
+        ta.focus();
+        const pos = start + token.length;
+        ta.setSelectionRange(pos, pos);
+      }, 0);
+    } else {
+      const next = cur + (cur.endsWith(' ') || cur === '' ? '' : ' ') + token;
+      this.templateForm.controls.content.setValue(next);
+      this.templateTextSignal.set(next);
+    }
+  }
+
+  async saveTemplate(eventId: string, asGeneral: boolean) {
+    if (!this.canEdit()) return;
+    if (this.templateForm.invalid) {
+      this.toastService.error('Informe o título e o texto do modelo.');
+      return;
+    }
+    const v = this.templateForm.getRawValue();
+    this.savingTemplate.set(true);
+    try {
+      const saved = await this.eventsService.saveTemplate({
+        id: asGeneral ? undefined : this.selectedTemplateId() || undefined,
+        event_id: asGeneral ? null : eventId,
+        template_type: v.template_type,
+        title: v.title,
+        content: v.content
+      });
+      this.selectedTemplateId.set(saved.id);
+      this.toastService.success(asGeneral ? 'Modelo salvo para usar em outros eventos!' : 'Modelo salvo neste evento!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao salvar modelo.');
+    } finally {
+      this.savingTemplate.set(false);
+    }
+  }
+
+  setQueueFilter(filter: QueueFilter) {
+    this.queueFilter.set(filter);
+    this.queueIndex.set(0);
+    this.pendingSentInviteId.set(null);
+  }
+
+  restartQueue() {
+    this.queueIndex.set(0);
+    this.pendingSentInviteId.set(null);
+  }
+
+  onQueueWhatsAppClick(inviteId: string) {
+    if (!this.canEdit()) return;
+    this.pendingSentInviteId.set(inviteId);
+  }
+
+  handleWindowReturn() {
+    void this.finalizePendingQueueSend();
+  }
+
+  handleVisibilityReturn() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      void this.finalizePendingQueueSend();
+    }
+  }
+
+  private async finalizePendingQueueSend() {
+    const invId = this.pendingSentInviteId();
+    if (!invId) return;
+    this.pendingSentInviteId.set(null);
+    try {
+      await this.eventsService.updateInvite(invId, {
+        message_sent_at: new Date().toISOString()
+      });
+      this.queueIndex.update(idx => idx + 1);
+      this.toastService.success('Envio registrado! Avançando para o próximo.');
+    } catch {
+      // ignore non-fatal tracking error
+    }
+  }
+
+  async markQueueSentAndNext(inviteId: string) {
+    if (!this.canEdit()) return;
+    this.pendingSentInviteId.set(null);
+    await this.eventsService.updateInvite(inviteId, {
+      message_sent_at: new Date().toISOString()
+    });
+    this.queueIndex.update(idx => idx + 1);
+  }
+
+  skipQueueNext() {
+    this.pendingSentInviteId.set(null);
+    this.queueIndex.update(idx => idx + 1);
+  }
+
+  // --- Export & Share ---
+  async shareEventListWhatsApp(ev: AgendaEvent) {
+    const rows = this.currentEventGuestRows();
+    const confirmed = rows.filter(r => r.invite.rsvp_status === 'confirmado');
+    const maybe = rows.filter(r => r.invite.rsvp_status === 'talvez');
+    const pending = rows.filter(r => r.invite.rsvp_status === 'convidado');
+
+    const lines: string[] = [
+      `📅 *${ev.title}* (${ev.event_type})`,
+      `🗓️ ${this.formatDateBr(ev.event_date)}${ev.start_time ? ' às ' + ev.start_time : ''}`,
+      ev.location ? `📍 Local: ${ev.location}` : '',
+      ev.meeting_point ? `🚩 Ponto de encontro: ${ev.meeting_point}` : '',
+      '',
+      `✅ *Confirmados (${confirmed.length}):*`
+    ].filter((l): l is string => l !== null);
+
+    if (confirmed.length === 0) {
+      lines.push('- Nenhum ainda');
+    } else {
+      for (const r of confirmed) {
+        const authTag = ev.requires_authorization ? (r.invite.authorization_ok ? ' [Aut. OK]' : ' [Falta Aut.]') : '';
+        const payTag = ev.price_per_person > 0 ? (r.payment.status === 'pago' ? ' [Pago]' : ' [Pendente]') : '';
+        lines.push(`• ${r.youth?.name || 'Jovem'}${authTag}${payTag}`);
+      }
+    }
+
+    if (maybe.length > 0) {
+      lines.push('', `🤔 *Talvez (${maybe.length}):*`);
+      for (const r of maybe) lines.push(`• ${r.youth?.name || 'Jovem'}`);
+    }
+    if (pending.length > 0) {
+      lines.push('', `⏳ *Aguardando resposta (${pending.length}):*`);
+      for (const r of pending) lines.push(`• ${r.youth?.name || 'Jovem'}`);
+    }
+
+    const msg = lines.join('\n');
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(msg);
+        this.toastService.success('Lista copiada para o WhatsApp!');
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    this.clipboardFallbackText.set(msg);
+  }
+
+  printEventList() {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  }
+
+  exportEventIcs(ev: AgendaEvent) {
+    const content = this.eventsService.generateIcsForEvents([ev]);
+    const slug = (ev.title || 'evento').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    this.downloadIcsFile(content, `${slug}.ics`);
+    this.toastService.success('Arquivo .ics baixado para o calendário!');
+  }
+
+  exportAllUpcomingIcs() {
+    const list = this.eventsService.upcomingEvents();
+    if (list.length === 0) return;
+    const content = this.eventsService.generateIcsForEvents(list);
+    this.downloadIcsFile(content, 'eventos-lider-jovem.ics');
+    this.toastService.success('Calendário de eventos exportado (.ics)!');
+  }
+
+  private downloadIcsFile(content: string, filename: string) {
+    if (typeof document === 'undefined') return;
+    const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Líder Jovem",
+  "description": "Aplicativo móvel para líderes de jovens gerenciarem cadastro, chamadas, termômetro de cuidado e mensagens de WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

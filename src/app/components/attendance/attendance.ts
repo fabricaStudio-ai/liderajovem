@@ -1,0 +1,765 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { LiderJovemService, Meeting, MeetingType, Youth } from '../../services/lider-jovem.service';
+import { VoiceService } from '../../services/voice.service';
+import { DynamicItem, TeamDynamicsService } from '../../services/team-dynamics.service';
+import { BirthdaysService } from '../../services/birthdays.service';
+import { EventsService } from '../../services/events.service';
+import { SupabaseService } from '../../services/supabase.service';
+import { ToastService } from '../../services/toast.service';
+import { ConfettiService } from '../../services/confetti.service';
+import { UiIcon } from '../../ui/ui-icon';
+import { UiAvatar } from '../../ui/ui-avatar';
+import { UiButton } from '../../ui/ui-button';
+import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
+import { UiEmptyState } from '../../ui/ui-empty-state';
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-attendance',
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    UiIcon,
+    UiAvatar,
+    UiButton,
+    UiBottomSheet,
+    UiEmptyState
+  ],
+  template: `
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-5">
+      <!-- Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-xs uppercase tracking-wider text-sky-600 dark:text-sky-400 font-bold">
+            Registro de Frequência
+          </span>
+          <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Chamada
+          </h1>
+        </div>
+        <div class="flex items-center gap-2">
+          <app-ui-button variant="gold" size="sm" icon="dices" (clicked)="openDailyDynamicModal()">
+            Dinâmica do dia
+          </app-ui-button>
+          @if (canEdit()) {
+            <app-ui-button variant="primary" size="md" icon="plus" (clicked)="openNewMeetingModal()">
+              Novo
+            </app-ui-button>
+          }
+        </div>
+      </div>
+
+      <!-- Active Meeting / Taking Attendance View or Meeting List -->
+      @if (activeMeeting()) {
+        @let curMeeting = activeMeeting()!;
+        <div class="lj-card overflow-hidden">
+          <!-- Active Meeting Hero Banner -->
+          <div class="bg-gradient-to-br from-sky-600 via-[#3B82F6] to-[#6D5DFB] text-white p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+              <span class="text-xs uppercase tracking-wider bg-white/20 backdrop-blur-md px-3 py-1 rounded-full font-bold">
+                {{ getMeetingTypeName(curMeeting.type) }}
+              </span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                @if (canEdit()) {
+                  <button
+                    type="button"
+                    (click)="openEditMeetingModal(curMeeting)"
+                    class="text-white/95 hover:text-white text-xs font-bold inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl min-h-[36px] transition cursor-pointer"
+                  >
+                    <app-ui-icon name="pencil" [size]="14" />
+                    <span>Editar</span>
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="openDailyDynamicModal()"
+                  class="text-amber-100 hover:text-white text-xs font-bold inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl min-h-[36px] transition cursor-pointer"
+                >
+                  <app-ui-icon name="dices" [size]="14" />
+                  <span>Dinâmica</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="activeMeeting.set(null)"
+                  class="text-white/90 hover:text-white text-xs font-bold inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl min-h-[36px] transition cursor-pointer"
+                >
+                  <app-ui-icon name="arrow-left" [size]="14" />
+                  <span>Voltar</span>
+                </button>
+              </div>
+            </div>
+
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight">{{ curMeeting.name }}</h2>
+            <p class="text-white/85 text-xs mt-1 flex items-center gap-1.5 tabular-nums flex-wrap">
+              <app-ui-icon name="calendar" [size]="14" />
+              <span>{{ curMeeting.date | date:'dd/MM/yyyy' }}</span>
+              @for (ev of getEventsForDate(curMeeting.date); track ev.id) {
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white text-[11px] font-bold">
+                  📍 {{ ev.title }}@if (ev.start_time) { · {{ ev.start_time }} }
+                </span>
+              }
+            </p>
+
+            <!-- Live Tabular Counters -->
+            <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/15">
+              <div class="bg-white/12 backdrop-blur-md p-3.5 rounded-2xl text-center">
+                <div class="font-display text-3xl font-extrabold text-emerald-200 tabular-nums">{{ presentCount() }}</div>
+                <div class="text-xs text-white/85 font-medium mt-0.5">Presentes</div>
+              </div>
+              <div class="bg-white/12 backdrop-blur-md p-3.5 rounded-2xl text-center">
+                <div class="font-display text-3xl font-extrabold text-rose-200 tabular-nums">{{ absentCount() }}</div>
+                <div class="text-xs text-white/85 font-medium mt-0.5">Ausentes</div>
+              </div>
+            </div>
+
+            @if (canEdit() && youths().length > 0) {
+              <div class="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  (click)="finishAttendance()"
+                  class="px-4 py-2.5 bg-white text-[#0A0F1E] rounded-2xl text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm hover:bg-white/95 transition active:scale-[0.97] cursor-pointer min-h-[40px]"
+                >
+                  <app-ui-icon name="check-circle-2" [size]="16" iconClass="text-[#22C55E]" />
+                  <span>Concluir chamada</span>
+                </button>
+              </div>
+            }
+          </div>
+
+          <!-- Youth List for Attendance Check -->
+          <div class="p-4 sm:p-5 space-y-3">
+            @if (youths().length === 0) {
+              <p class="text-center py-8 text-slate-400 text-sm">Nenhum jovem ativo cadastrado. Cadastre jovens na aba Jovens.</p>
+            } @else {
+              <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                {{ canEdit() ? 'Toque no cartão para marcar ou corrigir presença' : 'Lista de presença registrada' }}
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                @for (youth of youths(); track youth.id) {
+                  @let isPresent = getYouthAttendance(curMeeting.id, youth.id);
+                  <div
+                    class="p-3.5 rounded-2xl border transition flex items-center justify-between gap-2.5"
+                    [class.bg-[#22C55E]/10]="isPresent"
+                    [class.border-[#22C55E]/35]="isPresent"
+                    [class.bg-slate-50/80]="!isPresent"
+                    [class.dark:bg-white/[0.03]]="!isPresent"
+                    [class.border-slate-200/80]="!isPresent"
+                    [class.dark:border-white/[0.06]]="!isPresent"
+                  >
+                    <button
+                      type="button"
+                      [disabled]="!canEdit()"
+                      (click)="toggleAttendance(curMeeting.id, youth.id, !isPresent)"
+                      class="flex items-center gap-3 flex-1 min-w-0 text-left disabled:cursor-default cursor-pointer"
+                    >
+                      @if (isPresent) {
+                        <div class="w-11 h-11 rounded-full bg-[#22C55E] text-white flex items-center justify-center shadow-xs shrink-0 transition">
+                          <app-ui-icon name="check" [size]="20" />
+                        </div>
+                      } @else {
+                        <app-ui-avatar [name]="youth.name" size="md" tone="cyan" [ring]="false" />
+                      }
+
+                      <div class="min-w-0 flex-1">
+                        <div class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-1.5 flex-wrap">
+                          <span class="truncate">{{ youth.name }}</span>
+                          @if (isBirthdayToday(youth.birthDate)) {
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8B84A]/20 text-amber-800 dark:text-[#E8B84A] text-[10px] font-bold shrink-0">
+                              <app-ui-icon name="cake" [size]="11" />
+                              Hoje
+                            </span>
+                          }
+                        </div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ youth.cellGroup }}</div>
+                      </div>
+                    </button>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        [disabled]="!canEdit()"
+                        (click)="toggleAttendance(curMeeting.id, youth.id, !isPresent)"
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition min-h-[40px] disabled:cursor-default cursor-pointer active:scale-[0.97]"
+                        [class.bg-[#22C55E]]="isPresent"
+                        [class.text-white]="isPresent"
+                        [class.bg-slate-200]="!isPresent"
+                        [class.text-slate-700]="!isPresent"
+                        [class.dark:bg-white/[0.08]]="!isPresent"
+                        [class.dark:text-slate-300]="!isPresent"
+                      >
+                        {{ isPresent ? 'Presente' : 'Ausente' }}
+                      </button>
+
+                      @if (canEdit()) {
+                        <button
+                          type="button"
+                          (click)="openVoiceModalForYouth(youth)"
+                          class="w-10 h-10 bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-400 rounded-xl flex items-center justify-center hover:bg-[#6D5DFB]/20 transition cursor-pointer"
+                          title="Anotar por voz rápida"
+                          aria-label="Anotar por voz rápida"
+                        >
+                          <app-ui-icon name="mic" [size]="17" />
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <!-- Meeting History List -->
+        <div class="space-y-3">
+          <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Histórico de Encontros</div>
+
+          @if (meetings().length === 0) {
+            <app-ui-empty-state
+              variant="attendance"
+              title="Nenhum encontro criado ainda"
+              description="Crie o primeiro encontro para fazer a chamada e acompanhar quem precisa de cuidado."
+              [ctaLabel]="canEdit() ? 'Criar primeiro encontro' : null"
+              ctaIcon="plus"
+              (ctaClick)="openNewMeetingModal()"
+            />
+          } @else {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              @for (meeting of meetings(); track meeting.id) {
+                <div class="lj-card lj-card-hover p-4 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3.5 min-w-0">
+                    <div class="w-11 h-11 rounded-2xl bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                      <app-ui-icon name="calendar" [size]="20" />
+                    </div>
+                    <div class="min-w-0">
+                      <div class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ meeting.name }}</div>
+                      <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 tabular-nums flex-wrap">
+                        <span class="font-semibold text-sky-600 dark:text-sky-400">{{ getMeetingTypeName(meeting.type) }}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{{ meeting.date | date:'dd/MM/yyyy' }}</span>
+                        @for (ev of getEventsForDate(meeting.date); track ev.id) {
+                          <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
+                            📍 {{ ev.title }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <app-ui-button variant="primary" size="sm" icon="clipboard-check" (clicked)="activeMeeting.set(meeting)">
+                      Chamada
+                    </app-ui-button>
+                    @if (canEdit()) {
+                      <button
+                        type="button"
+                        (click)="openEditMeetingModal(meeting)"
+                        class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer"
+                        title="Editar encontro"
+                      >
+                        <app-ui-icon name="pencil" [size]="16" />
+                      </button>
+                    }
+                    @if (isAdmin()) {
+                      <button
+                        type="button"
+                        (click)="askDeleteMeeting(meeting)"
+                        class="w-9 h-9 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center transition cursor-pointer"
+                        title="Excluir encontro"
+                      >
+                        <app-ui-icon name="trash-2" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Create / Edit Meeting Bottom Sheet -->
+      @if (showMeetingModal()) {
+        <app-ui-bottom-sheet
+          [title]="editingMeetingId() ? 'Editar Encontro' : 'Novo Encontro'"
+          subtitle="Chamada & Frequência"
+          size="md"
+          (closed)="closeMeetingModal()"
+        >
+          <form [formGroup]="meetingForm" (submit)="$event.preventDefault(); saveMeeting()" class="space-y-4">
+            <div class="lj-field">
+              <input id="meetName" type="text" formControlName="name" placeholder=" " class="lj-field-input" />
+              <label for="meetName" class="lj-field-label">Nome do Encontro / Evento *</label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="lj-field">
+                <input id="meetDate" type="date" formControlName="date" class="lj-field-input" />
+                <label for="meetDate" class="lj-field-label">Data *</label>
+              </div>
+              <div class="lj-field">
+                <select id="meetType" formControlName="type" class="lj-field-input">
+                  <option value="culto">Culto</option>
+                  <option value="celula">Célula</option>
+                  <option value="ensaio">Ensaio</option>
+                  <option value="evento">Evento Especial</option>
+                </select>
+                <label for="meetType" class="lj-field-label">Tipo de Encontro *</label>
+              </div>
+            </div>
+          </form>
+
+          <div sheet-footer class="flex gap-3">
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="closeMeetingModal()">
+              Cancelar
+            </app-ui-button>
+            <app-ui-button variant="primary" size="md" [fullWidth]="true" [loading]="savingMeeting()" (clicked)="saveMeeting()">
+              {{ savingMeeting() ? 'Salvando...' : (editingMeetingId() ? 'Salvar Alterações' : 'Criar e Iniciar Chamada') }}
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Delete Meeting Confirmation Bottom Sheet -->
+      @if (meetingToDelete()) {
+        <app-ui-bottom-sheet
+          title="Excluir encontro?"
+          subtitle="Ação irreversível"
+          size="sm"
+          [zIndex]="60"
+          (closed)="meetingToDelete.set(null)"
+        >
+          <div class="flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300">
+            <div class="w-10 h-10 rounded-2xl bg-[#EF4444]/12 text-[#EF4444] flex items-center justify-center shrink-0">
+              <app-ui-icon name="trash-2" [size]="18" />
+            </div>
+            <p class="leading-relaxed">
+              Os registros de presença de <strong>{{ meetingToDelete()!.name }}</strong> também serão removidos.
+            </p>
+          </div>
+
+          <div sheet-footer class="flex gap-2.5">
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="meetingToDelete.set(null)">
+              Cancelar
+            </app-ui-button>
+            <app-ui-button variant="danger" size="md" [fullWidth]="true" (clicked)="confirmDeleteMeeting()">
+              Excluir definitivamente
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Quick Voice Note Bottom Sheet -->
+      @if (voiceModalYouth()) {
+        <app-ui-bottom-sheet
+          [title]="voiceModalYouth()!.name"
+          subtitle="Anotação Rápida por Voz"
+          size="sm"
+          (closed)="closeVoiceModal()"
+        >
+          <div class="space-y-3.5 text-xs">
+            <div class="p-4 bg-[#EF4444]/10 border border-[#EF4444]/25 rounded-2xl text-center space-y-2">
+              <div class="w-12 h-12 mx-auto rounded-full bg-[#EF4444] text-white flex items-center justify-center animate-pulse shadow-sm">
+                <app-ui-icon name="mic" [size]="22" />
+              </div>
+              <div class="font-bold text-[#EF4444]">Gravando áudio (Fale claramente)...</div>
+              <p class="text-slate-800 dark:text-slate-200 italic">{{ voiceService.transcript() || 'Aguardando fala...' }}</p>
+            </div>
+
+            <div class="lj-field">
+              <textarea id="attVoiceTxt" [formControl]="voiceTextControl" rows="3" placeholder=" " class="lj-field-input min-h-[96px]"></textarea>
+              <label for="attVoiceTxt" class="lj-field-label">Texto transcrito (editável)</label>
+            </div>
+          </div>
+
+          <div sheet-footer class="flex gap-2.5">
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="closeVoiceModal()">
+              Descartar
+            </app-ui-button>
+            <app-ui-button variant="primary" size="md" [fullWidth]="true" icon="check" (clicked)="saveAttendanceVoiceNote()">
+              Salvar Nota
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Dinâmica do Dia Bottom Sheet -->
+      @if (showDailyDynamicModal()) {
+        <app-ui-bottom-sheet
+          title="Dinâmica do dia"
+          subtitle="Atalho de Encontro"
+          size="md"
+          (closed)="showDailyDynamicModal.set(false)"
+        >
+          @if (dailyError()) {
+            <div class="p-3 bg-[#EF4444]/10 border border-[#EF4444]/25 text-[#EF4444] rounded-2xl text-xs font-medium text-center">
+              {{ dailyError() }}
+            </div>
+          }
+
+          @if (dailyDynamicSaved()) {
+            <div class="p-3 bg-[#22C55E]/12 border border-[#22C55E]/30 text-[#22C55E] rounded-2xl text-xs font-bold text-center">
+              Uso registrado neste encontro!
+            </div>
+          }
+
+          @if (!drawnDynamic()) {
+            <div class="text-center py-6 space-y-4 text-xs">
+              <p class="text-slate-500 dark:text-slate-400">Nenhuma dinâmica na biblioteca ainda.</p>
+              @if (canEdit()) {
+                <app-ui-button
+                  variant="gold"
+                  size="md"
+                  icon="download"
+                  [loading]="dailyLoading()"
+                  (clicked)="loadInitialAndDraw()"
+                >
+                  {{ dailyLoading() ? 'Carregando dinâmicas...' : 'Carregar 15 dinâmicas iniciais e sortear' }}
+                </app-ui-button>
+              }
+            </div>
+          } @else {
+            @let dyn = drawnDynamic()!;
+            <div class="space-y-4 text-xs">
+              <div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06] space-y-2.5">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <span class="font-bold uppercase tracking-wider text-pink-600 dark:text-pink-400">
+                    {{ dyn.category }}
+                  </span>
+                  <span class="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 tabular-nums">
+                    <app-ui-icon name="clock" [size]="13" />
+                    {{ dyn.duration_minutes }} min
+                  </span>
+                </div>
+                <h3 class="font-display text-base font-extrabold text-slate-900 dark:text-white">{{ dyn.title }}</h3>
+                <p class="text-slate-600 dark:text-slate-300"><strong>Objetivo:</strong> {{ dyn.objective }}</p>
+                <p class="text-slate-600 dark:text-slate-300"><strong>Materiais:</strong> {{ dyn.materials || 'Nenhum' }}</p>
+                <ol class="space-y-1.5 pt-1">
+                  @for (step of dyn.steps; track $index) {
+                    <li class="text-slate-700 dark:text-slate-200 leading-relaxed">{{ $index + 1 }}. {{ step }}</li>
+                  }
+                </ol>
+              </div>
+
+              @if (canEdit()) {
+                <div class="space-y-3 pt-1">
+                  <span class="block font-bold text-slate-700 dark:text-slate-300">Avaliar e registrar uso neste encontro:</span>
+                  <div class="flex gap-1.5">
+                    @for (star of [1, 2, 3, 4, 5]; track star) {
+                      <button
+                        type="button"
+                        (click)="dailyRating.set(star)"
+                        class="flex-1 py-2.5 rounded-2xl border transition flex items-center justify-center cursor-pointer"
+                        [class.bg-[#E8B84A]/20]="dailyRating() >= star"
+                        [class.border-[#E8B84A]]="dailyRating() >= star"
+                        [class.text-[#E8B84A]]="dailyRating() >= star"
+                        [class.bg-slate-50]="dailyRating() < star"
+                        [class.dark:bg-white/[0.03]]="dailyRating() < star"
+                        [class.border-slate-200]="dailyRating() < star"
+                        [class.dark:border-white/10]="dailyRating() < star"
+                        [class.text-slate-400]="dailyRating() < star"
+                      >
+                        <app-ui-icon name="star" [size]="18" [filled]="dailyRating() >= star" />
+                      </button>
+                    }
+                  </div>
+                  <div class="lj-field">
+                    <input id="dailyComment" type="text" [formControl]="dailyCommentControl" placeholder=" " class="lj-field-input" />
+                    <label for="dailyComment" class="lj-field-label">Comentário rápido (opcional)</label>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div sheet-footer class="flex gap-2.5">
+              <app-ui-button variant="outline" size="md" [fullWidth]="true" icon="dices" (clicked)="drawAnotherDynamic()">
+                Sortear outra
+              </app-ui-button>
+              @if (canEdit()) {
+                <app-ui-button variant="primary" size="md" [fullWidth]="true" icon="check-circle-2" [loading]="dailyLoading()" (clicked)="registerDailyDynamicUse()">
+                  Registrar uso
+                </app-ui-button>
+              }
+            </div>
+          }
+        </app-ui-bottom-sheet>
+      }
+    </div>
+  `,
+})
+export class AttendanceComponent {
+  private liderService = inject(LiderJovemService);
+  private teamDynamicsService = inject(TeamDynamicsService);
+  private birthdaysService = inject(BirthdaysService);
+  private eventsService = inject(EventsService);
+  private supabaseService = inject(SupabaseService);
+  private toastService = inject(ToastService);
+  private confetti = inject(ConfettiService);
+  public voiceService = inject(VoiceService);
+
+  canEdit = this.teamDynamicsService.canEdit;
+  isAdmin = computed(() => this.supabaseService.userRole() === 'admin');
+  meetings = this.liderService.meetings;
+  youths = this.liderService.activeYouths;
+  attendance = this.liderService.attendance;
+
+  activeMeeting = signal<Meeting | null>(null);
+  showMeetingModal = signal(false);
+  editingMeetingId = signal<string | null>(null);
+  savingMeeting = signal(false);
+  meetingToDelete = signal<Meeting | null>(null);
+
+  voiceModalYouth = signal<Youth | null>(null);
+  voiceTextControl = new FormControl('', { nonNullable: true });
+
+  showDailyDynamicModal = signal(false);
+  drawnDynamic = signal<DynamicItem | null>(null);
+  dailyRating = signal(5);
+  dailyCommentControl = new FormControl('', { nonNullable: true });
+  dailyDynamicSaved = signal(false);
+  dailyLoading = signal(false);
+  dailyError = signal<string | null>(null);
+
+  meetingForm = new FormGroup({
+    name: new FormControl('Culto de Jovens', { nonNullable: true, validators: [Validators.required] }),
+    date: new FormControl(new Date().toISOString().split('T')[0], { nonNullable: true, validators: [Validators.required] }),
+    type: new FormControl<MeetingType>('culto', { nonNullable: true })
+  });
+
+  presentCount = computed(() => {
+    const m = this.activeMeeting();
+    if (!m) return 0;
+    const attList = this.attendance();
+    return this.youths().filter(y => {
+      const record = attList.find(a => a.meetingId === m.id && a.youthId === y.id);
+      return record ? record.present : false;
+    }).length;
+  });
+
+  absentCount = computed(() => {
+    const total = this.youths().length;
+    return Math.max(0, total - this.presentCount());
+  });
+
+  getMeetingTypeName(type: MeetingType): string {
+    switch (type) {
+      case 'culto': return 'Culto';
+      case 'celula': return 'Célula';
+      case 'ensaio': return 'Ensaio';
+      case 'evento': return 'Evento';
+    }
+  }
+
+  isBirthdayToday(birthDate: string): boolean {
+    return this.birthdaysService.isBirthdayToday(birthDate);
+  }
+
+  getEventsForDate(dateStr: string) {
+    return this.eventsService.getEventsOnDate(dateStr);
+  }
+
+  getYouthAttendance(meetingId: string, youthId: string): boolean {
+    const record = this.attendance().find(a => a.meetingId === meetingId && a.youthId === youthId);
+    return record ? record.present : false;
+  }
+
+  async toggleAttendance(meetingId: string, youthId: string, present: boolean) {
+    if (!this.canEdit()) return;
+    if (present && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(12);
+    }
+    try {
+      await this.liderService.setAttendance(meetingId, youthId, present);
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao atualizar presença.');
+    }
+  }
+
+  finishAttendance() {
+    this.confetti.burst(0.5, 0.3);
+    this.toastService.success(`Chamada salva com ${this.presentCount()} presentes!`);
+    this.activeMeeting.set(null);
+  }
+
+  openDailyDynamicModal() {
+    this.dailyDynamicSaved.set(false);
+    this.dailyError.set(null);
+    this.dailyRating.set(5);
+    this.dailyCommentControl.setValue('');
+    const picked = this.teamDynamicsService.drawRandomDynamic(this.teamDynamicsService.dynamics());
+    this.drawnDynamic.set(picked);
+    this.showDailyDynamicModal.set(true);
+  }
+
+  drawAnotherDynamic() {
+    this.dailyDynamicSaved.set(false);
+    this.dailyError.set(null);
+    const list = this.teamDynamicsService.dynamics();
+    const curId = this.drawnDynamic()?.id;
+    const pool = list.length > 1 && curId ? list.filter(d => d.id !== curId) : list;
+    const picked = this.teamDynamicsService.drawRandomDynamic(pool);
+    this.drawnDynamic.set(picked);
+  }
+
+  async loadInitialAndDraw() {
+    this.dailyError.set(null);
+    this.dailyLoading.set(true);
+    try {
+      await this.teamDynamicsService.loadInitialDynamics();
+      const picked = this.teamDynamicsService.drawRandomDynamic(this.teamDynamicsService.dynamics());
+      this.drawnDynamic.set(picked);
+      this.toastService.success('15 dinâmicas iniciais carregadas!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      const msg = err.message || 'Erro ao carregar dinâmicas iniciais.';
+      this.dailyError.set(msg);
+      this.toastService.error(msg);
+    } finally {
+      this.dailyLoading.set(false);
+    }
+  }
+
+  async registerDailyDynamicUse() {
+    const dyn = this.drawnDynamic();
+    if (!dyn || !this.canEdit()) return;
+    this.dailyError.set(null);
+    this.dailyLoading.set(true);
+    try {
+      const meeting = this.activeMeeting();
+      await this.teamDynamicsService.registerDynamicUse({
+        dynamic_id: dyn.id,
+        meeting_id: meeting?.id || null,
+        used_at: meeting?.date || new Date().toISOString().split('T')[0],
+        rating: this.dailyRating(),
+        comment: this.dailyCommentControl.value
+      });
+      this.dailyDynamicSaved.set(true);
+      this.confetti.burst(0.5, 0.35);
+      this.toastService.success('Uso da dinâmica registrado!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      const msg = err.message || 'Erro ao registrar uso da dinâmica.';
+      this.dailyError.set(msg);
+      this.toastService.error(msg);
+    } finally {
+      this.dailyLoading.set(false);
+    }
+  }
+
+  openNewMeetingModal() {
+    if (!this.canEdit()) return;
+    this.editingMeetingId.set(null);
+    this.meetingForm.reset({
+      name: 'Culto de Jovens',
+      date: new Date().toISOString().split('T')[0],
+      type: 'culto'
+    });
+    this.showMeetingModal.set(true);
+  }
+
+  openEditMeetingModal(meeting: Meeting) {
+    if (!this.canEdit()) return;
+    this.editingMeetingId.set(meeting.id);
+    this.meetingForm.reset({
+      name: meeting.name,
+      date: meeting.date,
+      type: meeting.type
+    });
+    this.showMeetingModal.set(true);
+  }
+
+  closeMeetingModal() {
+    this.showMeetingModal.set(false);
+    this.editingMeetingId.set(null);
+  }
+
+  async saveMeeting() {
+    if (this.meetingForm.invalid) {
+      this.toastService.error('Preencha o nome e a data do encontro.');
+      return;
+    }
+    const v = this.meetingForm.getRawValue();
+    this.savingMeeting.set(true);
+    try {
+      const editId = this.editingMeetingId();
+      if (editId) {
+        await this.liderService.updateMeeting(editId, {
+          name: v.name,
+          date: v.date,
+          type: v.type
+        });
+        const refreshed = this.meetings().find(m => m.id === editId);
+        if (refreshed && this.activeMeeting()?.id === editId) {
+          this.activeMeeting.set(refreshed);
+        }
+        this.closeMeetingModal();
+        this.toastService.success('Cadastro atualizado');
+      } else {
+        const newId = await this.liderService.addMeeting({
+          name: v.name,
+          date: v.date,
+          type: v.type
+        });
+        this.closeMeetingModal();
+        const created = this.meetings().find(m => m.id === newId);
+        if (created) this.activeMeeting.set(created);
+        this.toastService.success('Encontro criado!');
+      }
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao salvar encontro.');
+    } finally {
+      this.savingMeeting.set(false);
+    }
+  }
+
+  askDeleteMeeting(meeting: Meeting) {
+    if (!this.isAdmin()) return;
+    this.meetingToDelete.set(meeting);
+  }
+
+  async confirmDeleteMeeting() {
+    const meeting = this.meetingToDelete();
+    if (!meeting || !this.isAdmin()) return;
+    try {
+      await this.liderService.deleteMeeting(meeting.id);
+      if (this.activeMeeting()?.id === meeting.id) {
+        this.activeMeeting.set(null);
+      }
+      this.meetingToDelete.set(null);
+      this.toastService.success('Encontro excluído!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao excluir encontro.');
+    }
+  }
+
+  openVoiceModalForYouth(youth: Youth) {
+    if (!this.canEdit()) return;
+    this.voiceModalYouth.set(youth);
+    this.voiceTextControl.setValue('');
+    this.voiceService.startListening();
+  }
+
+  closeVoiceModal() {
+    this.voiceService.stopListening();
+    this.voiceModalYouth.set(null);
+  }
+
+  async saveAttendanceVoiceNote() {
+    const youth = this.voiceModalYouth();
+    const text = this.voiceTextControl.value.trim() || this.voiceService.transcript().trim();
+    if (youth && text) {
+      try {
+        await this.liderService.addNoteToYouth(youth.id, text, 'voice');
+        this.toastService.success('Anotação salva!');
+      } catch (e: unknown) {
+        const err = e as { message?: string };
+        this.toastService.error(err.message || 'Erro ao salvar anotação.');
+      }
+    }
+    this.closeVoiceModal();
+  }
+}
