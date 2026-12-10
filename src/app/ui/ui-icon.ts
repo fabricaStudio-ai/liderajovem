@@ -79,6 +79,9 @@ const LUCIDE_ICONS = {
   'skip-forward': [['path', { d: 'M5 4l10 8-10 8V4z' }], ['line', { x1: '19', x2: '19', y1: '5', y2: '19' }]],
   'compass': [['circle', { cx: '12', cy: '12', r: '10' }], ['path', { d: 'm16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z' }]],
   'external-link': [['path', { d: 'M15 3h6v6' }], ['path', { d: 'M10 14 21 3' }], ['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }]],
+  'help-circle': [['circle', { cx: '12', cy: '12', r: '10' }], ['path', { d: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3' }], ['path', { d: 'M12 17h.01' }]],
+  'x-circle': [['circle', { cx: '12', cy: '12', r: '10' }], ['path', { d: 'm15 9-6 6' }], ['path', { d: 'm9 9 6 6' }]],
+  'link-2': [['path', { d: 'M9 17H7A5 5 0 0 1 7 7h2' }], ['path', { d: 'M15 7h2a5 5 0 1 1 0 10h-2' }], ['line', { x1: '8', x2: '16', y1: '12', y2: '12' }]],
 } satisfies Record<string, LucideNode[]>;
 
 export type UiIconName = keyof typeof LUCIDE_ICONS;

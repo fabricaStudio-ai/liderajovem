@@ -1,4 +1,7 @@
-@if (!supabaseService.isInitialized() || supabaseService.isLoadingProfile()) {
+@if (publicConfirmToken(); as rsvpToken) {
+  <app-public-rsvp [token]="rsvpToken" />
+  <app-ui-toast />
+} @else if (!supabaseService.isInitialized() || supabaseService.isLoadingProfile()) {
   <app-ui-skeleton />
 } @else if (!supabaseService.isConfigured() || !supabaseService.currentUser() || !supabaseService.currentOrg()) {
   <app-auth />

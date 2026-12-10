@@ -15,6 +15,7 @@ import { UiIcon } from './ui/ui-icon';
 import { UiToast } from './ui/ui-toast';
 import { UiSkeleton } from './ui/ui-skeleton';
 import { UiLogo } from './ui/ui-logo';
+import { PublicRsvpComponent } from './components/public-rsvp/public-rsvp';
 
 export type AppTab = 'inicio' | 'jovens' | 'chamada' | 'financeiro' | 'pedidos' | 'alertas' | 'mais';
 
@@ -34,12 +35,15 @@ export type AppTab = 'inicio' | 'jovens' | 'chamada' | 'financeiro' | 'pedidos' 
     UiIcon,
     UiToast,
     UiSkeleton,
-    UiLogo
+    UiLogo,
+    PublicRsvpComponent
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
   host: {
     '(window:scroll)': 'onWindowScroll()',
+    '(window:hashchange)': 'onHashOrUrlChange()',
+    '(window:popstate)': 'onHashOrUrlChange()',
     '(document:keydown.escape)': 'closeQuickMenu()'
   }
 })
@@ -53,6 +57,7 @@ export class App implements OnInit, OnDestroy {
   private subTabSeq = 0;
   showQuickMenu = signal(false);
   isScrolled = signal(false);
+  publicConfirmToken = signal<string | null>(this.extractPublicConfirmToken());
 
   isDarkActive = computed(() => {
     const mode = this.liderService.themeMode();
@@ -83,7 +88,26 @@ export class App implements OnInit, OnDestroy {
     }
   };
 
+  private extractPublicConfirmToken(): string | null {
+    if (typeof window === 'undefined') return null;
+    const hash = window.location.hash || '';
+    const match = hash.match(/^#\/?confirmar\/([^/?#]+)/i);
+    if (match?.[1]) {
+      try {
+        return decodeURIComponent(match[1].trim());
+      } catch {
+        return match[1].trim();
+      }
+    }
+    return null;
+  }
+
+  onHashOrUrlChange() {
+    this.publicConfirmToken.set(this.extractPublicConfirmToken());
+  }
+
   ngOnInit() {
+    this.onHashOrUrlChange();
     if (typeof window !== 'undefined') {
       window.addEventListener('navigate-tab', this.navigationListener as EventListener);
       window.addEventListener('navigate-more-subtab', this.moreSubTabListener as EventListener);

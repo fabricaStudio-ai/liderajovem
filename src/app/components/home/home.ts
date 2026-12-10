@@ -398,7 +398,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                     @if (ev.location) {
                       <span>· {{ ev.location }}</span>
                     }
-                    <span class="font-semibold text-[#22C55E]">· {{ evStats.confirmedCount }} confirmado(s)</span>
+                    <span class="font-semibold text-[#22C55E]">· {{ evStats.confirmedCount }}/{{ evStats.totalInvited }} confirmados</span>
                   </div>
                 </div>
               </div>

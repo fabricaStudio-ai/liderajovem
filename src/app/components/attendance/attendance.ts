@@ -1,11 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LiderJovemService, Meeting, MeetingType, Youth } from '../../services/lider-jovem.service';
 import { VoiceService } from '../../services/voice.service';
 import { DynamicItem, TeamDynamicsService } from '../../services/team-dynamics.service';
 import { BirthdaysService } from '../../services/birthdays.service';
-import { EventsService } from '../../services/events.service';
+import { AgendaEvent, EventInvite, EventsService, InviteRsvpStatus } from '../../services/events.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfettiService } from '../../services/confetti.service';
@@ -14,6 +21,17 @@ import { UiAvatar } from '../../ui/ui-avatar';
 import { UiButton } from '../../ui/ui-button';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
+import { UiChip } from '../../ui/ui-chip';
+import { normalizeWhatsAppDigits } from '../../utils/validation';
+
+type CallRsvpFilter = 'todos' | InviteRsvpStatus;
+
+interface AttendanceCallRow {
+  youth: Youth;
+  invite: EventInvite | null;
+  rsvpStatus: InviteRsvpStatus | 'extra';
+  isPresent: boolean;
+}
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,7 +43,8 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
     UiAvatar,
     UiButton,
     UiBottomSheet,
-    UiEmptyState
+    UiEmptyState,
+    UiChip
   ],
   template: `
     <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-5">
@@ -95,10 +114,16 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
             <p class="text-white/85 text-xs mt-1 flex items-center gap-1.5 tabular-nums flex-wrap">
               <app-ui-icon name="calendar" [size]="14" />
               <span>{{ curMeeting.date | date:'dd/MM/yyyy' }}</span>
-              @for (ev of getEventsForDate(curMeeting.date); track ev.id) {
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white text-[11px] font-bold">
-                  📍 {{ ev.title }}@if (ev.start_time) { · {{ ev.start_time }} }
+              @if (linkedEvent(); as linkedEv) {
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/25 backdrop-blur-md text-white text-[11px] font-bold">
+                  📍 Evento vinculado: {{ linkedEv.title }}
                 </span>
+              } @else {
+                @for (ev of getEventsForDate(curMeeting.date); track ev.id) {
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white text-[11px] font-bold">
+                    📍 {{ ev.title }}@if (ev.start_time) { · {{ ev.start_time }} }
+                  </span>
+                }
               }
             </p>
 
@@ -114,7 +139,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
               </div>
             </div>
 
-            @if (canEdit() && youths().length > 0) {
+            @if (canEdit() && callYouthCount() > 0) {
               <div class="mt-4 flex justify-end">
                 <button
                   type="button"
@@ -129,16 +154,130 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
           </div>
 
           <!-- Youth List for Attendance Check -->
-          <div class="p-4 sm:p-5 space-y-3">
-            @if (youths().length === 0) {
-              <p class="text-center py-8 text-slate-400 text-sm">Nenhum jovem ativo cadastrado. Cadastre jovens na aba Jovens.</p>
-            } @else {
-              <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                {{ canEdit() ? 'Toque no cartão para marcar ou corrigir presença' : 'Lista de presença registrada' }}
+          <div class="p-4 sm:p-5 space-y-4">
+            @if (linkedEvent(); as ev) {
+              @let evSummary = eventCallSummary();
+
+              <!-- Top Summary for Event Attendance -->
+              <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-[#6D5DFB]/12 border border-[#6D5DFB]/25 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="space-y-0.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-300 block">
+                      Resumo do Evento
+                    </span>
+                    <p class="font-display font-extrabold text-sm sm:text-base text-slate-900 dark:text-white tabular-nums">
+                      Confirmaram {{ evSummary.confirmedTotal }}, vieram {{ evSummary.confirmedPresent }}, {{ evSummary.confirmedAbsent }} {{ evSummary.confirmedAbsent === 1 ? 'faltou' : 'faltaram' }}
+                    </p>
+                  </div>
+
+                  @if (canEdit()) {
+                    <app-ui-button variant="outline" size="sm" icon="user-plus" (clicked)="openAddExtraYouthModal()">
+                      Adicionar jovem que não estava na lista
+                    </app-ui-button>
+                  }
+                </div>
+
+                <!-- Highlight Confirmed Youths Who Have Not Arrived / Were Absent -->
+                @if (evSummary.confirmedAbsentList.length > 0) {
+                  <div class="p-3 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 space-y-2.5">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+                      <app-ui-icon name="alert-triangle" [size]="15" iconClass="text-[#F59E0B] shrink-0" />
+                      <span>Confirmaram presença e faltaram ({{ evSummary.confirmedAbsentList.length }})</span>
+                    </div>
+                    <div class="space-y-1.5">
+                      @for (missing of evSummary.confirmedAbsentList; track missing.youth.id) {
+                        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white/90 dark:bg-[#131A2E] border border-amber-500/20 text-xs">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <app-ui-avatar [name]="missing.youth.name" size="sm" tone="amber" />
+                            <div class="min-w-0">
+                              <div class="font-bold text-slate-900 dark:text-white truncate">{{ missing.youth.name }}</div>
+                              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ missing.youth.cellGroup || 'Sem grupo' }}</div>
+                            </div>
+                          </div>
+
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <a
+                              [href]="getCareWhatsAppUrl(missing.youth, ev)"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="px-2.5 py-1.5 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition"
+                            >
+                              <app-ui-icon name="message-circle" [size]="13" />
+                              <span>WhatsApp de cuidado</span>
+                            </a>
+                            @if (canEdit()) {
+                              <button
+                                type="button"
+                                (click)="toggleAttendance(curMeeting.id, missing.youth.id, true)"
+                                class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 text-[11px] font-bold hover:bg-[#22C55E]/15 hover:text-[#22C55E] transition cursor-pointer"
+                              >
+                                Chegou ✓
+                              </button>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
               </div>
+
+              <!-- Event RSVP Filter Chips -->
+              <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                <app-ui-chip [active]="callRsvpFilter() === 'todos'" tone="indigo" (clicked)="callRsvpFilter.set('todos')">
+                  Todos ({{ eventCallCounts().todos }})
+                </app-ui-chip>
+                <app-ui-chip [active]="callRsvpFilter() === 'confirmado'" tone="emerald" (clicked)="callRsvpFilter.set('confirmado')">
+                  Confirmados ({{ eventCallCounts().confirmado }})
+                </app-ui-chip>
+                <app-ui-chip [active]="callRsvpFilter() === 'talvez'" tone="cyan" (clicked)="callRsvpFilter.set('talvez')">
+                  Talvez ({{ eventCallCounts().talvez }})
+                </app-ui-chip>
+                <app-ui-chip [active]="callRsvpFilter() === 'convidado'" tone="amber" (clicked)="callRsvpFilter.set('convidado')">
+                  Sem resposta ({{ eventCallCounts().convidado }})
+                </app-ui-chip>
+                <app-ui-chip [active]="callRsvpFilter() === 'nao_vai'" tone="rose" (clicked)="callRsvpFilter.set('nao_vai')">
+                  Não vão ({{ eventCallCounts().nao_vai }})
+                </app-ui-chip>
+              </div>
+            }
+
+            @if (displayedCallRows().length === 0) {
+              <div class="text-center py-8 space-y-3">
+                <p class="text-slate-400 text-sm">
+                  @if (linkedEvent() && callYouthCount() > 0) {
+                    Nenhum jovem neste filtro de confirmação.
+                  } @else {
+                    Nenhum jovem na chamada ainda.
+                  }
+                </p>
+                @if (canEdit() && linkedEvent()) {
+                  <app-ui-button variant="outline" size="sm" icon="user-plus" (clicked)="openAddExtraYouthModal()">
+                    Adicionar jovem que não estava na lista
+                  </app-ui-button>
+                }
+              </div>
+            } @else {
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                  {{ canEdit() ? 'Toque no cartão para marcar ou corrigir presença' : 'Lista de presença registrada' }}
+                </div>
+                @if (canEdit() && !linkedEvent()) {
+                  <button
+                    type="button"
+                    (click)="openAddExtraYouthModal()"
+                    class="text-xs font-bold text-[#6D5DFB] dark:text-indigo-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <app-ui-icon name="user-plus" [size]="14" />
+                    <span>Adicionar jovem</span>
+                  </button>
+                }
+              </div>
+
               <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                @for (youth of youths(); track youth.id) {
-                  @let isPresent = getYouthAttendance(curMeeting.id, youth.id);
+                @for (row of displayedCallRows(); track row.youth.id) {
+                  @let youth = row.youth;
+                  @let isPresent = row.isPresent;
                   <div
                     class="p-3.5 rounded-2xl border transition flex items-center justify-between gap-2.5"
                     [class.bg-[#22C55E]/10]="isPresent"
@@ -165,6 +304,29 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                       <div class="min-w-0 flex-1">
                         <div class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-1.5 flex-wrap">
                           <span class="truncate">{{ youth.name }}</span>
+                          @if (linkedEvent()) {
+                            @if (row.rsvpStatus === 'confirmado') {
+                              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
+                                Confirmou ✓
+                              </span>
+                            } @else if (row.rsvpStatus === 'talvez') {
+                              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold shrink-0">
+                                Talvez
+                              </span>
+                            } @else if (row.rsvpStatus === 'nao_vai') {
+                              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#EF4444]/15 text-rose-700 dark:text-rose-300 text-[10px] font-bold shrink-0">
+                                Não vai
+                              </span>
+                            } @else if (row.rsvpStatus === 'extra') {
+                              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/15 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold shrink-0">
+                                Extra
+                              </span>
+                            } @else {
+                              <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                                Sem resposta
+                              </span>
+                            }
+                          }
                           @if (isBirthdayToday(youth.birthDate)) {
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8B84A]/20 text-amber-800 dark:text-[#E8B84A] text-[10px] font-bold shrink-0">
                               <app-ui-icon name="cake" [size]="11" />
@@ -172,7 +334,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                             </span>
                           }
                         </div>
-                        <div class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ youth.cellGroup }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ youth.cellGroup || 'Sem grupo' }}</div>
                       </div>
                     </button>
 
@@ -238,17 +400,23 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                         <span class="font-semibold text-sky-600 dark:text-sky-400">{{ getMeetingTypeName(meeting.type) }}</span>
                         <span aria-hidden="true">·</span>
                         <span>{{ meeting.date | date:'dd/MM/yyyy' }}</span>
-                        @for (ev of getEventsForDate(meeting.date); track ev.id) {
+                        @if (getEventById(meeting.agenda_event_id); as linkedEv) {
                           <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
-                            📍 {{ ev.title }}
+                            📍 {{ linkedEv.title }}
                           </span>
+                        } @else {
+                          @for (ev of getEventsForDate(meeting.date); track ev.id) {
+                            <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
+                              📍 {{ ev.title }}
+                            </span>
+                          }
                         }
                       </div>
                     </div>
                   </div>
 
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <app-ui-button variant="primary" size="sm" icon="clipboard-check" (clicked)="activeMeeting.set(meeting)">
+                    <app-ui-button variant="primary" size="sm" icon="clipboard-check" (clicked)="selectMeetingForCall(meeting)">
                       Chamada
                     </app-ui-button>
                     @if (canEdit()) {
@@ -308,6 +476,20 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                 <label for="meetType" class="lj-field-label">Tipo de Encontro *</label>
               </div>
             </div>
+            <div class="lj-field">
+              <select
+                id="meetAgendaEv"
+                formControlName="agenda_event_id"
+                (change)="onMeetingAgendaEventChange($any($event.target).value)"
+                class="lj-field-input"
+              >
+                <option value="">Nenhum (encontro regular)</option>
+                @for (ev of agendaEvents(); track ev.id) {
+                  <option [value]="ev.id">{{ ev.title }} ({{ ev.event_date | date:'dd/MM' }})</option>
+                }
+              </select>
+              <label for="meetAgendaEv" class="lj-field-label">Vincular a evento da agenda (opcional)</label>
+            </div>
           </form>
 
           <div sheet-footer class="flex gap-3">
@@ -316,6 +498,79 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
             </app-ui-button>
             <app-ui-button variant="primary" size="md" [fullWidth]="true" [loading]="savingMeeting()" (clicked)="saveMeeting()">
               {{ savingMeeting() ? 'Salvando...' : (editingMeetingId() ? 'Salvar Alterações' : 'Criar e Iniciar Chamada') }}
+            </app-ui-button>
+          </div>
+        </app-ui-bottom-sheet>
+      }
+
+      <!-- Add Surprise / Unlisted Youth Bottom Sheet -->
+      @if (showAddExtraModal()) {
+        <app-ui-bottom-sheet
+          title="Adicionar jovem na chamada"
+          subtitle="Quem apareceu de surpresa ou não estava listado"
+          size="md"
+          [zIndex]="65"
+          (closed)="showAddExtraModal.set(false)"
+        >
+          <div class="space-y-4 text-xs">
+            @if (unlistedYouths().length > 0) {
+              <div class="space-y-2">
+                <div class="lj-field">
+                  <input id="extraSearch" type="text" [formControl]="extraSearchControl" placeholder=" " class="lj-field-input" />
+                  <label for="extraSearch" class="lj-field-label">Buscar jovem já cadastrado</label>
+                </div>
+
+                <div class="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
+                  @for (y of filteredUnlistedYouths(); track y.id) {
+                    <button
+                      type="button"
+                      (click)="addExistingYouthToCall(y)"
+                      class="w-full p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] hover:border-[#6D5DFB]/40 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+                    >
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <app-ui-avatar [name]="y.name" size="sm" tone="indigo" />
+                        <div class="min-w-0">
+                          <div class="font-bold text-slate-900 dark:text-white truncate">{{ y.name }}</div>
+                          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ y.cellGroup || 'Sem grupo' }}</div>
+                        </div>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-xl bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 font-bold shrink-0">
+                        + Adicionar
+                      </span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Quick New Surprise Visitor Registration -->
+            <form [formGroup]="newSurpriseForm" (submit)="$event.preventDefault(); createSurpriseYouth()" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
+              <span class="font-bold text-slate-800 dark:text-slate-100 block">
+                Ou cadastrar jovem novo agora
+              </span>
+              <div class="lj-field">
+                <input id="surpriseName" type="text" formControlName="name" placeholder=" " class="lj-field-input" />
+                <label for="surpriseName" class="lj-field-label">Nome completo *</label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="lj-field">
+                  <input id="surpriseWa" type="tel" formControlName="whatsapp" placeholder=" " class="lj-field-input" />
+                  <label for="surpriseWa" class="lj-field-label">WhatsApp (opcional)</label>
+                </div>
+                <div class="lj-field">
+                  <input id="surpriseCell" type="text" formControlName="cellGroup" placeholder=" " class="lj-field-input" />
+                  <label for="surpriseCell" class="lj-field-label">Célula / Grupo</label>
+                </div>
+              </div>
+              <app-ui-button variant="primary" size="sm" icon="user-plus" [fullWidth]="true" [loading]="savingExtraYouth()" (clicked)="createSurpriseYouth()">
+                Cadastrar e incluir na chamada
+              </app-ui-button>
+            </form>
+          </div>
+
+          <div sheet-footer>
+            <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="showAddExtraModal.set(false)">
+              Fechar
             </app-ui-button>
           </div>
         </app-ui-bottom-sheet>
@@ -471,7 +726,9 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                 </div>
               }
             </div>
+          }
 
+          @if (drawnDynamic()) {
             <div sheet-footer class="flex gap-2.5">
               <app-ui-button variant="outline" size="md" [fullWidth]="true" icon="dices" (clicked)="drawAnotherDynamic()">
                 Sortear outra
@@ -502,9 +759,24 @@ export class AttendanceComponent {
   isAdmin = computed(() => this.supabaseService.userRole() === 'admin');
   meetings = this.liderService.meetings;
   youths = this.liderService.activeYouths;
+  allYouths = this.liderService.youths;
   attendance = this.liderService.attendance;
+  agendaEvents = this.eventsService.events;
 
   activeMeeting = signal<Meeting | null>(null);
+  callRsvpFilter = signal<CallRsvpFilter>('todos');
+  extraYouthIdsByMeeting = signal<Record<string, string[]>>({});
+  showAddExtraModal = signal(false);
+  extraSearchControl = new FormControl('', { nonNullable: true });
+  extraSearchText = signal('');
+  savingExtraYouth = signal(false);
+
+  newSurpriseForm = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    whatsapp: new FormControl('', { nonNullable: true }),
+    cellGroup: new FormControl('Visitante', { nonNullable: true })
+  });
+
   showMeetingModal = signal(false);
   editingMeetingId = signal<string | null>(null);
   savingMeeting = signal(false);
@@ -524,23 +796,166 @@ export class AttendanceComponent {
   meetingForm = new FormGroup({
     name: new FormControl('Culto de Jovens', { nonNullable: true, validators: [Validators.required] }),
     date: new FormControl(new Date().toISOString().split('T')[0], { nonNullable: true, validators: [Validators.required] }),
-    type: new FormControl<MeetingType>('culto', { nonNullable: true })
+    type: new FormControl<MeetingType>('culto', { nonNullable: true }),
+    agenda_event_id: new FormControl<string>('', { nonNullable: true })
   });
 
-  presentCount = computed(() => {
+  constructor() {
+    this.extraSearchControl.valueChanges.subscribe(v => this.extraSearchText.set(v));
+
+    effect(() => {
+      const req = this.liderService.requestedMeetingAction();
+      if (!req) return;
+      const m = this.meetings().find(item => item.id === req.meetingId);
+      if (m) {
+        this.selectMeetingForCall(m);
+        this.liderService.clearRequestedMeeting();
+      }
+    });
+  }
+
+  linkedEvent = computed<AgendaEvent | null>(() => {
     const m = this.activeMeeting();
-    if (!m) return 0;
-    const attList = this.attendance();
-    return this.youths().filter(y => {
-      const record = attList.find(a => a.meetingId === m.id && a.youthId === y.id);
-      return record ? record.present : false;
-    }).length;
+    if (!m?.agenda_event_id) return null;
+    return this.agendaEvents().find(e => e.id === m.agenda_event_id) || null;
   });
 
-  absentCount = computed(() => {
-    const total = this.youths().length;
-    return Math.max(0, total - this.presentCount());
+  callRows = computed<AttendanceCallRow[]>(() => {
+    const m = this.activeMeeting();
+    if (!m) return [];
+    const ev = this.linkedEvent();
+    const attMap = new Map<string, boolean>();
+    for (const a of this.attendance()) {
+      if (a.meetingId === m.id) {
+        attMap.set(a.youthId, a.present);
+      }
+    }
+
+    const extraIds = new Set(this.extraYouthIdsByMeeting()[m.id] || []);
+    const allYouthMap = new Map(this.allYouths().map(y => [y.id, y]));
+
+    if (!ev) {
+      const baseIds = new Set(this.youths().map(y => y.id));
+      for (const id of extraIds) baseIds.add(id);
+      for (const id of attMap.keys()) baseIds.add(id);
+
+      return Array.from(baseIds)
+        .map(id => allYouthMap.get(id))
+        .filter((y): y is Youth => Boolean(y))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(youth => ({
+          youth,
+          invite: null,
+          rsvpStatus: 'extra',
+          isPresent: attMap.get(youth.id) ?? false
+        }));
+    }
+
+    const invites = this.eventsService.getInvitesForEvent(ev.id);
+    const inviteByYouth = new Map(invites.map(i => [i.youth_id, i]));
+    const includeIds = new Set<string>();
+
+    if (invites.length > 0) {
+      for (const inv of invites) includeIds.add(inv.youth_id);
+      for (const id of extraIds) includeIds.add(id);
+      for (const id of attMap.keys()) includeIds.add(id);
+    } else {
+      for (const y of this.youths()) includeIds.add(y.id);
+      for (const id of extraIds) includeIds.add(id);
+      for (const id of attMap.keys()) includeIds.add(id);
+    }
+
+    const rankOrder: Record<InviteRsvpStatus | 'extra', number> = {
+      confirmado: 0,
+      talvez: 1,
+      convidado: 2,
+      extra: 3,
+      nao_vai: 4
+    };
+
+    const rows: AttendanceCallRow[] = [];
+    for (const youthId of includeIds) {
+      const youth = allYouthMap.get(youthId);
+      if (!youth) continue;
+      const invite = inviteByYouth.get(youthId) || null;
+      const rsvpStatus: InviteRsvpStatus | 'extra' = invite ? invite.rsvp_status : 'extra';
+      rows.push({
+        youth,
+        invite,
+        rsvpStatus,
+        isPresent: attMap.get(youthId) ?? false
+      });
+    }
+
+    return rows.sort((a, b) => {
+      const ra = rankOrder[a.rsvpStatus] ?? 9;
+      const rb = rankOrder[b.rsvpStatus] ?? 9;
+      if (ra !== rb) return ra - rb;
+      return a.youth.name.localeCompare(b.youth.name);
+    });
   });
+
+  eventCallCounts = computed(() => {
+    const rows = this.callRows();
+    return {
+      todos: rows.length,
+      confirmado: rows.filter(r => r.rsvpStatus === 'confirmado').length,
+      talvez: rows.filter(r => r.rsvpStatus === 'talvez').length,
+      convidado: rows.filter(r => r.rsvpStatus === 'convidado').length,
+      nao_vai: rows.filter(r => r.rsvpStatus === 'nao_vai').length
+    };
+  });
+
+  displayedCallRows = computed(() => {
+    const rows = this.callRows();
+    if (!this.linkedEvent()) return rows;
+    const filter = this.callRsvpFilter();
+    if (filter === 'todos') return rows;
+    return rows.filter(r => r.rsvpStatus === filter);
+  });
+
+  eventCallSummary = computed(() => {
+    const rows = this.callRows();
+    const confirmed = rows.filter(r => r.rsvpStatus === 'confirmado');
+    const confirmedPresent = confirmed.filter(r => r.isPresent).length;
+    const confirmedAbsentList = confirmed.filter(r => !r.isPresent);
+    return {
+      confirmedTotal: confirmed.length,
+      confirmedPresent,
+      confirmedAbsent: confirmedAbsentList.length,
+      confirmedAbsentList
+    };
+  });
+
+  callYouthCount = computed(() => this.callRows().length);
+
+  presentCount = computed(() => this.callRows().filter(r => r.isPresent).length);
+
+  absentCount = computed(() => Math.max(0, this.callYouthCount() - this.presentCount()));
+
+  unlistedYouths = computed(() => {
+    const inCallIds = new Set(this.callRows().map(r => r.youth.id));
+    return this.allYouths()
+      .filter(y => !inCallIds.has(y.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
+
+  filteredUnlistedYouths = computed(() => {
+    const q = this.extraSearchText().toLowerCase().trim();
+    return this.unlistedYouths().filter(
+      y => !q || y.name.toLowerCase().includes(q) || (y.cellGroup || '').toLowerCase().includes(q)
+    );
+  });
+
+  selectMeetingForCall(meeting: Meeting) {
+    this.callRsvpFilter.set('todos');
+    this.activeMeeting.set(meeting);
+  }
+
+  getEventById(eventId?: string | null): AgendaEvent | null {
+    if (!eventId) return null;
+    return this.agendaEvents().find(e => e.id === eventId) || null;
+  }
 
   getMeetingTypeName(type: MeetingType): string {
     switch (type) {
@@ -557,6 +972,72 @@ export class AttendanceComponent {
 
   getEventsForDate(dateStr: string) {
     return this.eventsService.getEventsOnDate(dateStr);
+  }
+
+  getCareWhatsAppUrl(youth: Youth, ev: AgendaEvent): string {
+    const firstName = youth.name.trim().split(/\s+/)[0] || 'Jovem';
+    const msg = `Oi, ${firstName}! Sentimos sua falta hoje no *${ev.title}* 🙏 Está tudo bem com você? Qualquer coisa conta com a gente!`;
+    const digits = normalizeWhatsAppDigits(youth.whatsapp);
+    return digits
+      ? `https://wa.me/55${digits}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  }
+
+  openAddExtraYouthModal() {
+    if (!this.canEdit()) return;
+    this.extraSearchControl.setValue('');
+    this.newSurpriseForm.reset({ name: '', whatsapp: '', cellGroup: 'Visitante' });
+    this.showAddExtraModal.set(true);
+  }
+
+  async addExistingYouthToCall(youth: Youth) {
+    const m = this.activeMeeting();
+    if (!m || !this.canEdit()) return;
+    this.extraYouthIdsByMeeting.update(prev => {
+      const cur = prev[m.id] || [];
+      if (cur.includes(youth.id)) return prev;
+      return { ...prev, [m.id]: [...cur, youth.id] };
+    });
+    const ev = this.linkedEvent();
+    if (ev) {
+      try {
+        await this.eventsService.inviteYouths(ev.id, [youth.id]);
+      } catch {
+        // Already shown in extraYouthIdsByMeeting even if offline
+      }
+    }
+    this.showAddExtraModal.set(false);
+    this.toastService.success(`${youth.name.split(' ')[0]} adicionado à chamada!`);
+  }
+
+  async createSurpriseYouth() {
+    const m = this.activeMeeting();
+    if (!m || !this.canEdit()) return;
+    const v = this.newSurpriseForm.getRawValue();
+    if (!v.name.trim()) {
+      this.toastService.error('Informe o nome do jovem.');
+      return;
+    }
+    this.savingExtraYouth.set(true);
+    try {
+      const created = await this.liderService.addYouth({
+        name: v.name.trim(),
+        whatsapp: v.whatsapp,
+        birthDate: '',
+        cellGroup: v.cellGroup.trim() || 'Visitante'
+      });
+      this.extraYouthIdsByMeeting.update(prev => {
+        const cur = prev[m.id] || [];
+        return { ...prev, [m.id]: [...cur, created.id] };
+      });
+      this.showAddExtraModal.set(false);
+      this.toastService.success(`${created.name.split(' ')[0]} cadastrado e incluído na chamada!`);
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao cadastrar jovem.');
+    } finally {
+      this.savingExtraYouth.set(false);
+    }
   }
 
   getYouthAttendance(meetingId: string, youthId: string): boolean {
@@ -648,13 +1129,25 @@ export class AttendanceComponent {
     }
   }
 
+  onMeetingAgendaEventChange(eventId: string) {
+    if (!eventId) return;
+    const ev = this.agendaEvents().find(e => e.id === eventId);
+    if (!ev) return;
+    this.meetingForm.patchValue({
+      name: ev.title,
+      date: ev.event_date || new Date().toISOString().split('T')[0],
+      type: 'evento'
+    });
+  }
+
   openNewMeetingModal() {
     if (!this.canEdit()) return;
     this.editingMeetingId.set(null);
     this.meetingForm.reset({
       name: 'Culto de Jovens',
       date: new Date().toISOString().split('T')[0],
-      type: 'culto'
+      type: 'culto',
+      agenda_event_id: ''
     });
     this.showMeetingModal.set(true);
   }
@@ -665,7 +1158,8 @@ export class AttendanceComponent {
     this.meetingForm.reset({
       name: meeting.name,
       date: meeting.date,
-      type: meeting.type
+      type: meeting.type,
+      agenda_event_id: meeting.agenda_event_id || ''
     });
     this.showMeetingModal.set(true);
   }
@@ -684,11 +1178,13 @@ export class AttendanceComponent {
     this.savingMeeting.set(true);
     try {
       const editId = this.editingMeetingId();
+      const linkedEventId = v.agenda_event_id ? v.agenda_event_id : null;
       if (editId) {
         await this.liderService.updateMeeting(editId, {
           name: v.name,
           date: v.date,
-          type: v.type
+          type: v.type,
+          agenda_event_id: linkedEventId
         });
         const refreshed = this.meetings().find(m => m.id === editId);
         if (refreshed && this.activeMeeting()?.id === editId) {
@@ -700,11 +1196,12 @@ export class AttendanceComponent {
         const newId = await this.liderService.addMeeting({
           name: v.name,
           date: v.date,
-          type: v.type
+          type: v.type,
+          agenda_event_id: linkedEventId
         });
         this.closeMeetingModal();
         const created = this.meetings().find(m => m.id === newId);
-        if (created) this.activeMeeting.set(created);
+        if (created) this.selectMeetingForCall(created);
         this.toastService.success('Encontro criado!');
       }
     } catch (e: unknown) {

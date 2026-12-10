@@ -445,33 +445,205 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
             <!-- TAB 1: PAINEL DO EVENTO -->
             @if (detailTab() === 'painel') {
+              @let pctConfirmed = stats.totalInvited > 0 ? (stats.confirmedCount * 100 / stats.totalInvited) : 0;
+              @let pctMaybe = stats.totalInvited > 0 ? (stats.maybeCount * 100 / stats.totalInvited) : 0;
+              @let pctDeclined = stats.totalInvited > 0 ? (stats.declinedCount * 100 / stats.totalInvited) : 0;
               <div class="space-y-4 text-xs">
-                <!-- 4 Metrics Grid -->
+                <!-- 4 RSVP Counters Grid -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div class="p-3.5 rounded-2xl bg-[#22C55E]/10 border border-[#22C55E]/25">
+                  <button
+                    type="button"
+                    (click)="panelRsvpFilter.set('confirmado')"
+                    class="p-3.5 rounded-2xl bg-[#22C55E]/10 border text-left transition cursor-pointer"
+                    [class]="panelRsvpFilter() === 'confirmado' ? 'border-[#22C55E] ring-2 ring-[#22C55E]/20' : 'border-[#22C55E]/25'"
+                  >
                     <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 block">Confirmados</span>
                     <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
                       {{ stats.confirmedCount }}
                     </span>
-                  </div>
-                  <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.06]">
-                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Sem resposta</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="panelRsvpFilter.set('talvez')"
+                    class="p-3.5 rounded-2xl bg-sky-500/10 border text-left transition cursor-pointer"
+                    [class]="panelRsvpFilter() === 'talvez' ? 'border-sky-500 ring-2 ring-sky-500/20' : 'border-sky-500/25'"
+                  >
+                    <span class="text-[11px] font-semibold text-sky-700 dark:text-sky-300 block">Talvez</span>
+                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ stats.maybeCount }}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="panelRsvpFilter.set('nao_vai')"
+                    class="p-3.5 rounded-2xl bg-[#EF4444]/10 border text-left transition cursor-pointer"
+                    [class]="panelRsvpFilter() === 'nao_vai' ? 'border-[#EF4444] ring-2 ring-[#EF4444]/20' : 'border-[#EF4444]/25'"
+                  >
+                    <span class="text-[11px] font-semibold text-rose-700 dark:text-rose-300 block">Não vão</span>
+                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ stats.declinedCount }}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="panelRsvpFilter.set('convidado')"
+                    class="p-3.5 rounded-2xl bg-amber-500/10 border text-left transition cursor-pointer"
+                    [class]="panelRsvpFilter() === 'convidado' ? 'border-amber-500 ring-2 ring-amber-500/20' : 'border-amber-500/25'"
+                  >
+                    <span class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 block">Sem resposta</span>
                     <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
                       {{ stats.pendingResponseCount }}
                     </span>
-                  </div>
-                  <div class="p-3.5 rounded-2xl bg-[#6D5DFB]/10 border border-[#6D5DFB]/25">
-                    <span class="text-[11px] font-semibold text-[#6D5DFB] dark:text-indigo-300 block">Pagos</span>
-                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
-                      {{ ev.price_per_person > 0 ? stats.paidCount : 'Grátis' }}
+                  </button>
+                </div>
+
+                <!-- Segmented RSVP Progress Bar + Quick Actions -->
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="font-bold text-slate-800 dark:text-slate-100">
+                      Respostas dos convidados ({{ stats.totalInvited }})
+                    </span>
+                    <span class="font-extrabold text-[#22C55E] tabular-nums">
+                      {{ stats.confirmedPercent }}% confirmados
                     </span>
                   </div>
-                  <div class="p-3.5 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/25">
-                    <span class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 block">Faltam autoriz.</span>
-                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
-                      {{ ev.requires_authorization ? stats.missingAuthCount : 'N/A' }}
-                    </span>
+
+                  <div class="w-full h-3 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden flex">
+                    @if (stats.totalInvited > 0) {
+                      <div class="bg-[#22C55E] transition-all duration-300" [style.width.%]="pctConfirmed" title="Confirmados"></div>
+                      <div class="bg-sky-500 transition-all duration-300" [style.width.%]="pctMaybe" title="Talvez"></div>
+                      <div class="bg-[#EF4444] transition-all duration-300" [style.width.%]="pctDeclined" title="Não vão"></div>
+                    }
                   </div>
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div class="flex flex-wrap items-center gap-3">
+                      <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#22C55E]"></span>Vou</span>
+                      <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Talvez</span>
+                      <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-[#EF4444]"></span>Não vão</span>
+                      <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-white/25"></span>Sem resposta</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 tabular-nums">
+                      @if (ev.price_per_person > 0) {
+                        <span class="font-semibold text-[#6D5DFB] dark:text-indigo-300">Pagos: {{ stats.paidCount }}</span>
+                      }
+                      @if (ev.requires_authorization) {
+                        <span class="font-semibold text-amber-700 dark:text-amber-300">· Faltam autoriz.: {{ stats.missingAuthCount }}</span>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Primary Leader Event Shortcuts -->
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    @if (stats.pendingResponseCount > 0) {
+                      <app-ui-button
+                        variant="gold"
+                        size="sm"
+                        icon="send"
+                        (clicked)="remindNonResponders(ev)"
+                      >
+                        Lembrar quem não respondeu ({{ stats.pendingResponseCount }})
+                      </app-ui-button>
+                    }
+                    <app-ui-button
+                      variant="primary"
+                      size="sm"
+                      icon="clipboard-check"
+                      [loading]="openingAttendance()"
+                      (clicked)="openEventAttendance(ev)"
+                    >
+                      Fazer chamada do evento
+                    </app-ui-button>
+                  </div>
+                </div>
+
+                <!-- RSVP Status Filtered List (with timestamp & youth message + manual marking) -->
+                <div class="space-y-2.5">
+                  <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                    <app-ui-chip [active]="panelRsvpFilter() === 'confirmado'" tone="emerald" (clicked)="panelRsvpFilter.set('confirmado')">
+                      Confirmados ({{ stats.confirmedCount }})
+                    </app-ui-chip>
+                    <app-ui-chip [active]="panelRsvpFilter() === 'talvez'" tone="cyan" (clicked)="panelRsvpFilter.set('talvez')">
+                      Talvez ({{ stats.maybeCount }})
+                    </app-ui-chip>
+                    <app-ui-chip [active]="panelRsvpFilter() === 'convidado'" tone="amber" (clicked)="panelRsvpFilter.set('convidado')">
+                      Sem resposta ({{ stats.pendingResponseCount }})
+                    </app-ui-chip>
+                    <app-ui-chip [active]="panelRsvpFilter() === 'nao_vai'" tone="rose" (clicked)="panelRsvpFilter.set('nao_vai')">
+                      Não vão ({{ stats.declinedCount }})
+                    </app-ui-chip>
+                    <app-ui-chip [active]="panelRsvpFilter() === 'todos'" tone="indigo" (clicked)="panelRsvpFilter.set('todos')">
+                      Todos ({{ stats.totalInvited }})
+                    </app-ui-chip>
+                  </div>
+
+                  @if (panelFilteredInvites().length === 0) {
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.06] text-center text-slate-400">
+                      Nenhum convidado nesta lista ainda.
+                    </div>
+                  } @else {
+                    <div class="space-y-2 max-h-80 overflow-y-auto pr-0.5">
+                      @for (row of panelFilteredInvites(); track row.invite.id) {
+                        @let inv = row.invite;
+                        @let y = row.youth;
+                        <div class="p-3 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-2">
+                          <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                              <app-ui-avatar [name]="y ? y.name : 'Jovem'" size="sm" tone="indigo" />
+                              <div class="min-w-0 flex-1">
+                                <div class="font-bold text-slate-900 dark:text-white text-xs truncate">
+                                  {{ y ? y.name : 'Jovem removido' }}
+                                </div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap tabular-nums">
+                                  <span [class]="rsvpBadgeClass(inv.rsvp_status)">{{ rsvpLabel(inv.rsvp_status) }}</span>
+                                  @if (inv.responded_at) {
+                                    <span>· {{ inv.responded_at | date:'dd/MM HH:mm' }}</span>
+                                  }
+                                </div>
+                              </div>
+                            </div>
+
+                            @if (inv.token) {
+                              <button
+                                type="button"
+                                (click)="copyConfirmLink(inv)"
+                                class="px-2 py-1 rounded-lg bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-[10px] font-bold text-[#6D5DFB] dark:text-indigo-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                title="Copiar link de confirmação"
+                              >
+                                <app-ui-icon name="link-2" [size]="12" />
+                                <span>Copiar link</span>
+                              </button>
+                            }
+                          </div>
+
+                          @if (inv.rsvp_message) {
+                            <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-[11px] text-slate-700 dark:text-slate-200">
+                              <strong class="text-[#22C55E]">Recado do jovem:</strong> "{{ inv.rsvp_message }}"
+                            </div>
+                          }
+
+                          @if (canEdit()) {
+                            <div class="grid grid-cols-4 gap-1">
+                              @for (opt of rsvpOptions; track opt.key) {
+                                <button
+                                  type="button"
+                                  (click)="setRsvp(inv, opt.key)"
+                                  class="py-1 px-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer text-center truncate"
+                                  [class]="inv.rsvp_status === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
+                                >
+                                  {{ opt.label }}
+                                </button>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
                 </div>
 
                 <!-- Event Logistics Summary -->
@@ -640,8 +812,11 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                                   </span>
                                 }
                               </div>
-                              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap">
+                              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
                                 <span>{{ y?.cellGroup || 'Sem grupo' }}</span>
+                                @if (inv.responded_at) {
+                                  <span>· Resp. {{ inv.responded_at | date:'dd/MM HH:mm' }}</span>
+                                }
                                 @if (ev.price_per_person > 0) {
                                   <span>·</span>
                                   <span
@@ -681,6 +856,17 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                               </button>
                             }
 
+                            @if (inv.token) {
+                              <button
+                                type="button"
+                                (click)="copyConfirmLink(inv)"
+                                class="w-8 h-8 rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer"
+                                title="Copiar link de confirmação"
+                              >
+                                <app-ui-icon name="link-2" [size]="14" />
+                              </button>
+                            }
+
                             @if (canEdit()) {
                               <button
                                 type="button"
@@ -702,9 +888,15 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           </div>
                         </div>
 
+                        @if (inv.rsvp_message) {
+                          <div class="px-2.5 py-1.5 rounded-xl bg-emerald-50/70 dark:bg-[#22C55E]/10 border border-[#22C55E]/25 text-[11px] text-slate-700 dark:text-slate-200">
+                            <strong class="text-[#22C55E]">Recado do jovem:</strong> "{{ inv.rsvp_message }}"
+                          </div>
+                        }
+
                         @if (inv.note) {
                           <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-[11px] text-slate-600 dark:text-slate-300">
-                            <strong class="text-[#6D5DFB] dark:text-indigo-300">Recado:</strong> {{ inv.note }}
+                            <strong class="text-[#6D5DFB] dark:text-indigo-300">Recado p/ envio:</strong> {{ inv.note }}
                           </div>
                         }
 
@@ -885,7 +1077,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       Todos
                     </app-ui-chip>
                     <app-ui-chip [active]="queueFilter() === 'nao_respondeu'" tone="amber" (clicked)="setQueueFilter('nao_respondeu')">
-                      Só não respondeu
+                      Sem resposta
                     </app-ui-chip>
                     <app-ui-chip [active]="queueFilter() === 'nao_pagou'" tone="rose" (clicked)="setQueueFilter('nao_pagou')">
                       Só não pagou
@@ -1172,6 +1364,8 @@ export class EventosComponent {
   selectedEventId = signal<string | null>(null);
   detailTab = signal<EventDetailTab>('convidados');
   guestFilter = signal<GuestFilter>('todos');
+  panelRsvpFilter = signal<'todos' | InviteRsvpStatus>('confirmado');
+  openingAttendance = signal(false);
   eventToDelete = signal<AgendaEvent | null>(null);
 
   // Invite picker modal
@@ -1229,7 +1423,7 @@ export class EventosComponent {
       if (!req) return;
       const ev = this.eventsService.events().find(e => e.id === req.eventId);
       if (ev) {
-        this.openEventDetail(ev, req.tab || 'mensagens', req.templateType);
+        this.openEventDetail(ev, req.tab || 'mensagens', req.templateType, req.queueFilter);
         this.eventsService.clearRequestedAction();
       }
     });
@@ -1290,6 +1484,17 @@ export class EventosComponent {
         return Boolean(ev?.requires_authorization) && !row.invite.authorization_ok && row.invite.rsvp_status !== 'nao_vai';
       }
       return row.invite.rsvp_status === f;
+    });
+  });
+
+  panelFilteredInvites = computed(() => {
+    const f = this.panelRsvpFilter();
+    const rows = this.currentEventGuestRows().filter(row => f === 'todos' || row.invite.rsvp_status === f);
+    return [...rows].sort((a, b) => {
+      const ta = a.invite.responded_at ? new Date(a.invite.responded_at).getTime() : 0;
+      const tb = b.invite.responded_at ? new Date(b.invite.responded_at).getTime() : 0;
+      if (ta !== tb) return tb - ta;
+      return (a.youth?.name || '').localeCompare(b.youth?.name || '');
     });
   });
 
@@ -1408,7 +1613,74 @@ export class EventosComponent {
       case 'confirmado': return 'Confirmado';
       case 'talvez': return 'Talvez';
       case 'nao_vai': return 'Não vai';
-      default: return 'Convidado';
+      default: return 'Sem resposta';
+    }
+  }
+
+  rsvpBadgeClass(status: InviteRsvpStatus): string {
+    switch (status) {
+      case 'confirmado': return 'font-bold text-[#22C55E]';
+      case 'talvez': return 'font-bold text-sky-600 dark:text-sky-400';
+      case 'nao_vai': return 'font-bold text-[#EF4444]';
+      default: return 'font-bold text-amber-700 dark:text-amber-300';
+    }
+  }
+
+  async copyConfirmLink(inv: EventInvite) {
+    const url = this.eventsService.buildConfirmUrl(inv);
+    if (!url) return;
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(url);
+        this.toastService.success('Link de confirmação copiado!');
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    this.clipboardFallbackText.set(url);
+  }
+
+  remindNonResponders(ev: AgendaEvent) {
+    this.openEventDetail(ev, 'mensagens', 'lembrete', 'nao_respondeu');
+  }
+
+  async openEventAttendance(ev: AgendaEvent) {
+    const existing = this.liderService.meetings().find(m => m.agenda_event_id === ev.id);
+    if (existing) {
+      this.liderService.requestOpenMeeting(existing.id);
+      this.closeDetailModal();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('navigate-tab', { detail: 'chamada' }));
+      }
+      return;
+    }
+
+    if (!this.canEdit()) {
+      this.toastService.info('Nenhuma chamada criada para este evento ainda.');
+      return;
+    }
+
+    this.openingAttendance.set(true);
+    try {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const meetingId = await this.liderService.addMeeting({
+        name: ev.title,
+        date: ev.event_date || todayStr,
+        type: 'evento',
+        agenda_event_id: ev.id
+      });
+      this.liderService.requestOpenMeeting(meetingId);
+      this.closeDetailModal();
+      this.toastService.success('Chamada do evento criada!');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('navigate-tab', { detail: 'chamada' }));
+      }
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Erro ao abrir chamada do evento.');
+    } finally {
+      this.openingAttendance.set(false);
     }
   }
 
@@ -1570,10 +1842,17 @@ export class EventosComponent {
   }
 
   // --- Event Detail ---
-  openEventDetail(ev: AgendaEvent, tab: EventDetailTab = 'convidados', preferredTemplateType?: MessageTemplateType) {
+  openEventDetail(
+    ev: AgendaEvent,
+    tab: EventDetailTab = 'convidados',
+    preferredTemplateType?: MessageTemplateType,
+    preferredQueueFilter?: QueueFilter
+  ) {
     this.selectedEventId.set(ev.id);
     this.detailTab.set(tab);
     this.guestFilter.set('todos');
+    this.panelRsvpFilter.set('confirmado');
+    this.queueFilter.set(preferredQueueFilter || 'todos');
     this.clipboardFallbackText.set(null);
     this.queueIndex.set(0);
     this.pendingSentInviteId.set(null);

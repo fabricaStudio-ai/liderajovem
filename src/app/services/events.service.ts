@@ -1,7 +1,8 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { SupabaseClient } from '@supabase/supabase-js';
+import { Injectable, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from './supabase.service';
 import { LiderJovemService, Youth } from './lider-jovem.service';
+import { ToastService } from './toast.service';
 import { normalizeWhatsAppDigits, translateSupabaseError } from '../utils/validation';
 
 export type AgendaEventType =
@@ -55,7 +56,41 @@ export interface EventInvite {
   authorization_ok: boolean;
   note: string;
   message_sent_at: string | null;
+  token?: string | null;
+  rsvp_message?: string | null;
+  responded_at?: string | null;
   created_at?: string;
+}
+
+export type PublicRsvpAnswer = 'confirmado' | 'talvez' | 'nao_vai';
+
+export interface PublicRsvpData {
+  inviteId: string | null;
+  firstName: string;
+  fullName: string;
+  eventTitle: string;
+  eventType: string;
+  eventDate: string;
+  startTime: string;
+  endTime: string;
+  location: string;
+  meetingPoint: string;
+  pricePerPerson: number;
+  whatToBring: string;
+  description: string;
+  orgName: string;
+  eventStatus: string;
+  rsvpStatus: InviteRsvpStatus;
+  rsvpMessage: string;
+  respondedAt: string | null;
+  canChangeAnswer: boolean;
+}
+
+export interface PublicRsvpResult {
+  ok: boolean;
+  data?: PublicRsvpData;
+  errorCode?: 'invalid_link' | 'cancelled' | 'ended' | 'network';
+  errorMessage?: string;
 }
 
 export interface MessageTemplate {
@@ -124,7 +159,8 @@ export const MESSAGE_PLACEHOLDERS: { token: string; label: string }[] = [
   { token: '{levar}', label: 'O que levar' },
   { token: '{pix}', label: 'Chave Pix' },
   { token: '{lider}', label: 'Líder' },
-  { token: '{recado}', label: 'Recado pessoal' }
+  { token: '{recado}', label: 'Recado pessoal' },
+  { token: '{link_confirmacao}', label: 'Link de confirmação' }
 ];
 
 const DEFAULT_TEMPLATES: {
@@ -136,13 +172,13 @@ const DEFAULT_TEMPLATES: {
     template_type: 'convite',
     title: 'Convite oficial (pronto)',
     content:
-      'Olá, {nome}! 🙌 Você está convidado(a) para o *{evento}* no dia {data}, às {hora}, em {local}!\n📍 Ponto de encontro: {ponto_encontro}\n🎒 O que levar: {levar}\n{recado}\nConfirma com a gente sua presença? Vai ser incrível te ver lá!'
+      'Olá, {nome}! 🙌 Você está convidado(a) para o *{evento}* no dia {data}, às {hora}, em {local}!\n📍 Ponto de encontro: {ponto_encontro}\n🎒 O que levar: {levar}\n{recado}\nConfirme aqui: {link_confirmacao}\nVai ser incrível te ver lá!'
   },
   {
     template_type: 'lembrete',
     title: 'Lembrete de véspera',
     content:
-      'Oi, {nome}! Passando para lembrar que está chegando o *{evento}*! ⏰\n📅 Data: {data} às {hora}\n📍 Ponto de encontro: {ponto_encontro} (Local: {local})\n🎒 Não esqueça de levar: {levar}\n{recado}\nNos vemos lá! Qualquer dúvida chama o {lider}.'
+      'Oi, {nome}! Passando para lembrar que está chegando o *{evento}*! ⏰\n📅 Data: {data} às {hora}\n📍 Ponto de encontro: {ponto_encontro} (Local: {local})\n🎒 Não esqueça de levar: {levar}\n{recado}\nConfirme aqui: {link_confirmacao}\nNos vemos lá! Qualquer dúvida chama o {lider}.'
   },
   {
     template_type: 'cobranca',
@@ -167,12 +203,16 @@ const DEFAULT_TEMPLATES: {
 @Injectable({
   providedIn: 'root'
 })
-export class EventsService {
+export class EventsService implements OnDestroy {
   private supabaseService = inject(SupabaseService);
   private liderService = inject(LiderJovemService);
+  private toastService = inject(ToastService);
 
   private tableColumns = new Map<string, Set<string>>();
   private unsupportedColumns = new Map<string, Set<string>>();
+  private realtimeChannel: RealtimeChannel | null = null;
+  private realtimeOrgId: string | null = null;
+  private localInviteMutations = new Map<string, number>();
 
   events = signal<AgendaEvent[]>([]);
   invites = signal<EventInvite[]>([]);
@@ -180,7 +220,13 @@ export class EventsService {
   loading = signal<boolean>(false);
 
   // Navigation intent (e.g., open a specific event's reminder queue from Home)
-  requestedEventAction = signal<{ eventId: string; tab?: 'painel' | 'convidados' | 'mensagens'; templateType?: MessageTemplateType; seq: number } | null>(null);
+  requestedEventAction = signal<{
+    eventId: string;
+    tab?: 'painel' | 'convidados' | 'mensagens';
+    templateType?: MessageTemplateType;
+    queueFilter?: 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
+    seq: number;
+  } | null>(null);
   private actionSeq = 0;
 
   canEdit = computed(() => this.supabaseService.userRole() !== 'viewer');
@@ -192,6 +238,7 @@ export class EventsService {
       if (org?.id) {
         void this.loadAll(org.id);
       } else {
+        this.teardownRealtime();
         this.events.set([]);
         this.invites.set([]);
         this.templates.set([]);
@@ -199,9 +246,18 @@ export class EventsService {
     });
   }
 
-  requestOpenEvent(eventId: string, tab: 'painel' | 'convidados' | 'mensagens' = 'mensagens', templateType?: MessageTemplateType) {
+  ngOnDestroy() {
+    this.teardownRealtime();
+  }
+
+  requestOpenEvent(
+    eventId: string,
+    tab: 'painel' | 'convidados' | 'mensagens' = 'mensagens',
+    templateType?: MessageTemplateType,
+    queueFilter?: 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados'
+  ) {
     this.actionSeq += 1;
-    this.requestedEventAction.set({ eventId, tab, templateType, seq: this.actionSeq });
+    this.requestedEventAction.set({ eventId, tab, templateType, queueFilter, seq: this.actionSeq });
   }
 
   clearRequestedAction() {
@@ -402,6 +458,35 @@ export class EventsService {
   }
 
   private mapInviteRow(r: Record<string, unknown>, prev?: EventInvite): EventInvite {
+    const rawToken = r['token'] ?? r['rsvp_token'] ?? r['confirm_token'];
+    const token = rawToken !== undefined && rawToken !== null && String(rawToken).trim() !== ''
+      ? String(rawToken).trim()
+      : (prev?.token ?? null);
+
+    const rawMsg =
+      r['rsvp_message'] ??
+      r['response_message'] ??
+      r['reply_message'] ??
+      r['youth_message'] ??
+      r['message'] ??
+      r['msg'];
+    const hasMsg =
+      'rsvp_message' in r ||
+      'response_message' in r ||
+      'reply_message' in r ||
+      'youth_message' in r ||
+      'message' in r ||
+      'msg' in r;
+    const rsvpMessage = hasMsg
+      ? (rawMsg !== null && rawMsg !== undefined && String(rawMsg).trim() !== '' ? String(rawMsg).trim() : null)
+      : (prev?.rsvp_message ?? null);
+
+    const rawRespondedAt = r['responded_at'] ?? r['answered_at'] ?? r['rsvp_updated_at'];
+    const hasRespondedAt = 'responded_at' in r || 'answered_at' in r || 'rsvp_updated_at' in r;
+    const respondedAt = hasRespondedAt
+      ? (rawRespondedAt ? String(rawRespondedAt) : null)
+      : (prev?.responded_at ?? null);
+
     return {
       id: String(r['id']),
       org_id: String(r['org_id'] || prev?.org_id || ''),
@@ -411,6 +496,9 @@ export class EventsService {
       authorization_ok: Boolean(r['authorization_ok'] ?? r['auth_ok'] ?? prev?.authorization_ok ?? false),
       note: String(r['note'] ?? r['personal_note'] ?? r['recado'] ?? prev?.note ?? ''),
       message_sent_at: (r['message_sent_at'] ?? r['sent_at']) ? String(r['message_sent_at'] ?? r['sent_at']) : (prev?.message_sent_at ?? null),
+      token,
+      rsvp_message: rsvpMessage,
+      responded_at: respondedAt,
       created_at: r['created_at'] ? String(r['created_at']) : prev?.created_at
     };
   }
@@ -470,10 +558,96 @@ export class EventsService {
       }
 
       this.saveLocalCache(orgId);
+      this.subscribeToInvitesRealtime(client, orgId);
     } catch {
       // Keep local cache on transient errors
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  private teardownRealtime() {
+    if (this.realtimeChannel) {
+      const client = this.supabaseService.getClient();
+      if (client) {
+        void client.removeChannel(this.realtimeChannel);
+      }
+      this.realtimeChannel = null;
+      this.realtimeOrgId = null;
+    }
+  }
+
+  private subscribeToInvitesRealtime(client: SupabaseClient, orgId: string) {
+    if (typeof window === 'undefined' || !orgId || orgId === 'demo') return;
+    if (this.realtimeChannel && this.realtimeOrgId === orgId) return;
+
+    this.teardownRealtime();
+    this.realtimeOrgId = orgId;
+
+    try {
+      const channel = client
+        .channel(`event_invites_org_${orgId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'event_invites',
+            filter: `org_id=eq.${orgId}`
+          },
+          payload => {
+            this.handleInviteRealtimePayload(orgId, payload as {
+              eventType?: string;
+              new?: Record<string, unknown>;
+              old?: Record<string, unknown>;
+            });
+          }
+        )
+        .subscribe();
+
+      this.realtimeChannel = channel;
+    } catch {
+      // Non-fatal if Realtime is disabled on project
+    }
+  }
+
+  private handleInviteRealtimePayload(
+    orgId: string,
+    payload: { eventType?: string; new?: Record<string, unknown>; old?: Record<string, unknown> }
+  ) {
+    const evtType = (payload.eventType || '').toUpperCase();
+    if (evtType === 'DELETE') {
+      const deletedId = payload.old?.['id'] ? String(payload.old['id']) : '';
+      if (!deletedId) return;
+      this.invites.update(list => list.filter(i => i.id !== deletedId));
+      this.saveLocalCache(orgId);
+      return;
+    }
+
+    const row = payload.new;
+    if (!row || !row['id']) return;
+    const id = String(row['id']);
+    const prev = this.invites().find(i => i.id === id);
+    const mapped = this.mapInviteRow(row, prev);
+
+    this.invites.update(list => {
+      const exists = list.some(i => i.id === id);
+      if (exists) {
+        return list.map(i => (i.id === id ? mapped : i));
+      }
+      return [...list, mapped];
+    });
+    this.saveLocalCache(orgId);
+
+    const localTs = this.localInviteMutations.get(id);
+    const isLocalMutation = localTs !== undefined && Date.now() - localTs < 3500;
+    if (isLocalMutation) return;
+
+    const prevStatus = prev?.rsvp_status;
+    if (mapped.rsvp_status === 'confirmado' && prevStatus !== 'confirmado') {
+      const youth = this.liderService.youths().find(y => y.id === mapped.youth_id);
+      const nome = youth?.name?.trim() || 'Jovem';
+      this.toastService.success(`${nome} confirmou presença`);
     }
   }
 
@@ -857,6 +1031,13 @@ export class EventsService {
     };
   }
 
+  private generateToken(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().replace(/-/g, '');
+    }
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  }
+
   async inviteYouths(eventId: string, youthIds: string[]): Promise<number> {
     if (!this.canEdit()) throw new Error('Visualizadores não podem convidar jovens.');
     const orgId = this.getOrgId() || 'demo';
@@ -868,6 +1049,7 @@ export class EventsService {
     const added: EventInvite[] = [];
 
     for (const youthId of toAdd) {
+      const localToken = this.generateToken();
       const localInvite: EventInvite = {
         id: `inv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         org_id: orgId,
@@ -876,7 +1058,10 @@ export class EventsService {
         rsvp_status: 'convidado',
         authorization_ok: false,
         note: '',
-        message_sent_at: null
+        message_sent_at: null,
+        token: localToken,
+        rsvp_message: null,
+        responded_at: null
       };
 
       if (client && orgId !== 'demo' && !eventId.startsWith('ag_') && !youthId.startsWith('y_')) {
@@ -897,7 +1082,27 @@ export class EventsService {
 
           const { data, error } = await client.from('event_invites').insert(payload).select().single();
           if (!error && data) {
-            added.push(this.mapInviteRow(data as Record<string, unknown>, localInvite));
+            const row = data as Record<string, unknown>;
+            this.tableColumns.set('event_invites', new Set([...(this.tableColumns.get('event_invites') || []), ...Object.keys(row)]));
+            const mapped = this.mapInviteRow(row, { ...localInvite, token: null });
+            if (!mapped.token) {
+              const tokenCol = this.resolveCol('event_invites', ['token', 'rsvp_token', 'confirm_token']);
+              if (tokenCol) {
+                const { data: tokData, error: tokErr } = await client
+                  .from('event_invites')
+                  .update({ [tokenCol]: localToken })
+                  .eq('id', mapped.id)
+                  .eq('org_id', orgId)
+                  .select()
+                  .single();
+                if (!tokErr && tokData) {
+                  added.push(this.mapInviteRow(tokData as Record<string, unknown>, mapped));
+                  saved = true;
+                  break;
+                }
+              }
+            }
+            added.push(mapped);
             saved = true;
             break;
           }
@@ -931,37 +1136,57 @@ export class EventsService {
 
   async updateInvite(
     inviteId: string,
-    patch: Partial<Pick<EventInvite, 'rsvp_status' | 'authorization_ok' | 'note' | 'message_sent_at'>>
+    patch: Partial<Pick<EventInvite, 'rsvp_status' | 'authorization_ok' | 'note' | 'message_sent_at' | 'rsvp_message' | 'responded_at'>>
   ) {
     if (!this.canEdit()) throw new Error('Visualizadores não podem alterar convites.');
     const orgId = this.getOrgId();
     const existing = this.invites().find(i => i.id === inviteId);
     if (!existing) return;
 
-    const updated: EventInvite = { ...existing, ...patch };
+    const effectiveRespondedAt = patch.responded_at !== undefined
+      ? patch.responded_at
+      : (patch.rsvp_status !== undefined && patch.rsvp_status !== 'convidado'
+          ? new Date().toISOString()
+          : (patch.rsvp_status === 'convidado' ? null : existing.responded_at));
+
+    const mergedPatch = {
+      ...patch,
+      ...(patch.rsvp_status !== undefined ? { responded_at: effectiveRespondedAt } : {})
+    };
+
+    this.localInviteMutations.set(inviteId, Date.now());
+    const updated: EventInvite = { ...existing, ...mergedPatch };
     this.invites.update(list => list.map(i => (i.id === inviteId ? updated : i)));
     this.saveLocalCache(orgId);
 
     const client = this.supabaseService.getClient();
     if (client && !inviteId.startsWith('inv_') && orgId) {
       await this.discoverSchema(client);
-      for (let attempt = 0; attempt < 8; attempt++) {
+      for (let attempt = 0; attempt < 10; attempt++) {
         const payload: Record<string, unknown> = {};
-        if (patch.rsvp_status !== undefined) {
+        if (mergedPatch.rsvp_status !== undefined) {
           const col = this.resolveCol('event_invites', ['rsvp_status', 'status']);
-          if (col) payload[col] = patch.rsvp_status;
+          if (col) payload[col] = mergedPatch.rsvp_status;
         }
-        if (patch.authorization_ok !== undefined) {
+        if (mergedPatch.authorization_ok !== undefined) {
           const col = this.resolveCol('event_invites', ['authorization_ok', 'auth_ok']);
-          if (col) payload[col] = patch.authorization_ok;
+          if (col) payload[col] = mergedPatch.authorization_ok;
         }
-        if (patch.note !== undefined) {
+        if (mergedPatch.note !== undefined) {
           const col = this.resolveCol('event_invites', ['note', 'personal_note', 'recado']);
-          if (col) payload[col] = patch.note;
+          if (col) payload[col] = mergedPatch.note;
         }
-        if ('message_sent_at' in patch) {
+        if ('message_sent_at' in mergedPatch) {
           const col = this.resolveCol('event_invites', ['message_sent_at', 'sent_at']);
-          if (col) payload[col] = patch.message_sent_at;
+          if (col) payload[col] = mergedPatch.message_sent_at;
+        }
+        if ('rsvp_message' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['rsvp_message', 'response_message', 'reply_message', 'youth_message', 'message']);
+          if (col) payload[col] = mergedPatch.rsvp_message;
+        }
+        if ('responded_at' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['responded_at', 'answered_at', 'rsvp_updated_at']);
+          if (col) payload[col] = mergedPatch.responded_at;
         }
 
         if (Object.keys(payload).length === 0) break;
@@ -1171,6 +1396,15 @@ export class EventsService {
     return `R$ ${val.toFixed(2).replace('.', ',')}`;
   }
 
+  buildConfirmUrl(invite?: EventInvite | null): string {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const tok = invite?.token?.trim();
+    if (tok) {
+      return `${origin}/#/confirmar/${encodeURIComponent(tok)}`;
+    }
+    return origin ? `${origin}/#/confirmar/link-do-convite` : '';
+  }
+
   renderMessage(templateText: string, event: AgendaEvent, youth?: Youth | null, invite?: EventInvite | null): string {
     const firstName = youth ? youth.name.trim().split(/\s+/)[0] : 'Jovem';
     const hora = event.start_time && event.end_time
@@ -1188,6 +1422,7 @@ export class EventsService {
 
     const leaderName = this.supabaseService.getLeaderDisplayName().split(' ')[0] || 'Liderança';
     const personalNote = invite?.note?.trim() ? `💬 ${invite.note.trim()}` : '';
+    const confirmLink = this.buildConfirmUrl(invite);
 
     const replacements: Record<string, string> = {
       '{nome}': firstName,
@@ -1202,7 +1437,8 @@ export class EventsService {
       '{levar}': event.what_to_bring || 'Bíblia e disposição',
       '{pix}': pixStr,
       '{lider}': leaderName,
-      '{recado}': personalNote
+      '{recado}': personalNote,
+      '{link_confirmacao}': confirmLink
     };
 
     let result = templateText || '';
@@ -1220,6 +1456,290 @@ export class EventsService {
       return `https://wa.me/?text=${encodeURIComponent(message)}`;
     }
     return `https://wa.me/55${digits}?text=${encodeURIComponent(message)}`;
+  }
+
+  // --- Public RSVP (No Login Required) ---
+  private unwrapRpcRow(data: unknown): Record<string, unknown> | null {
+    if (!data) return null;
+    if (Array.isArray(data)) {
+      if (data.length === 0) return null;
+      const first = data[0];
+      return first && typeof first === 'object' ? (first as Record<string, unknown>) : null;
+    }
+    if (typeof data === 'object') {
+      const obj = data as Record<string, unknown>;
+      if (obj['rsvp_get'] && typeof obj['rsvp_get'] === 'object') {
+        return obj['rsvp_get'] as Record<string, unknown>;
+      }
+      if (obj['rsvp_set'] && typeof obj['rsvp_set'] === 'object') {
+        return obj['rsvp_set'] as Record<string, unknown>;
+      }
+      return obj;
+    }
+    return null;
+  }
+
+  private classifyPublicError(rawMessage: string, rawCode?: string): {
+    errorCode: 'invalid_link' | 'cancelled' | 'ended' | 'network';
+    errorMessage: string;
+  } {
+    const combined = `${rawCode || ''} ${rawMessage || ''}`.toLowerCase();
+    if (combined.includes('cancelad') || combined.includes('cancelled') || combined.includes('canceled')) {
+      return {
+        errorCode: 'cancelled',
+        errorMessage: 'Este evento foi cancelado pela liderança.'
+      };
+    }
+    if (
+      combined.includes('encerrad') ||
+      combined.includes('realizad') ||
+      combined.includes('passou') ||
+      combined.includes('expir') ||
+      combined.includes('closed') ||
+      combined.includes('ended') ||
+      combined.includes('finished')
+    ) {
+      return {
+        errorCode: 'ended',
+        errorMessage: 'As confirmações para este evento já foram encerradas.'
+      };
+    }
+    if (
+      combined.includes('invalid') ||
+      combined.includes('inválid') ||
+      combined.includes('not_found') ||
+      combined.includes('not found') ||
+      combined.includes('não encontrado') ||
+      combined.includes('nao encontrado') ||
+      combined.includes('token') ||
+      combined.includes('convite')
+    ) {
+      return {
+        errorCode: 'invalid_link',
+        errorMessage: 'Este link de confirmação é inválido ou não existe mais.'
+      };
+    }
+    return {
+      errorCode: 'network',
+      errorMessage: rawMessage || 'Não foi possível carregar o convite agora. Tente novamente em instantes.'
+    };
+  }
+
+  private mapPublicRsvpRow(row: Record<string, unknown>): PublicRsvpResult {
+    if (row['ok'] === false || row['valid'] === false || row['error'] || row['error_code']) {
+      const msg = String(row['message'] ?? row['error_message'] ?? row['error'] ?? '');
+      const code = row['error_code'] ? String(row['error_code']) : '';
+      return { ok: false, ...this.classifyPublicError(msg, code) };
+    }
+
+    const evObj = (row['event'] && typeof row['event'] === 'object' ? row['event'] : null) as Record<string, unknown> | null;
+    const invObj = (row['invite'] && typeof row['invite'] === 'object' ? row['invite'] : null) as Record<string, unknown> | null;
+    const yObj = (row['youth'] && typeof row['youth'] === 'object' ? row['youth'] : null) as Record<string, unknown> | null;
+    const oObj = (row['organization'] && typeof row['organization'] === 'object' ? row['organization'] : null) as Record<string, unknown> | null;
+
+    const rawEventStatus = String(
+      row['event_status'] ?? row['status_evento'] ?? evObj?.['status'] ?? row['status'] ?? ''
+    ).trim();
+    const normEventStatus = rawEventStatus.toLowerCase();
+
+    if (normEventStatus === 'cancelado' || normEventStatus === 'cancelled' || normEventStatus === 'canceled') {
+      return {
+        ok: false,
+        errorCode: 'cancelled',
+        errorMessage: 'Este evento foi cancelado pela liderança.'
+      };
+    }
+
+    const eventDate = String(
+      row['event_date'] ?? row['data_evento'] ?? row['date'] ?? row['data'] ?? evObj?.['event_date'] ?? ''
+    ).trim();
+    const endTime = String(row['end_time'] ?? row['hora_fim'] ?? evObj?.['end_time'] ?? '').trim();
+
+    const isExplicitlyEnded =
+      normEventStatus === 'realizado' ||
+      normEventStatus === 'encerrado' ||
+      normEventStatus === 'concluido' ||
+      normEventStatus === 'concluído' ||
+      normEventStatus === 'finalizado' ||
+      normEventStatus === 'ended' ||
+      normEventStatus === 'closed';
+
+    const daysLeft = eventDate ? this.daysFromToday(eventDate) : null;
+    const isPastDate = daysLeft !== null && daysLeft < 0;
+
+    if (isExplicitlyEnded || isPastDate || row['ended'] === true || row['closed'] === true) {
+      return {
+        ok: false,
+        errorCode: 'ended',
+        errorMessage: 'Este evento já aconteceu e as confirmações foram encerradas.'
+      };
+    }
+
+    const rawFullName = String(
+      row['youth_name'] ?? row['full_name'] ?? row['nome_jovem'] ?? row['nome_completo'] ?? row['name'] ?? yObj?.['name'] ?? ''
+    ).trim();
+    const explicitFirst = String(row['first_name'] ?? row['primeiro_nome'] ?? '').trim();
+    const firstName = explicitFirst || (rawFullName ? rawFullName.split(/\s+/)[0] : 'Jovem');
+
+    const eventTitle = String(
+      row['event_title'] ?? row['title'] ?? row['titulo'] ?? row['evento'] ?? row['event_name'] ?? evObj?.['title'] ?? ''
+    ).trim();
+    if (!eventTitle) {
+      return {
+        ok: false,
+        errorCode: 'invalid_link',
+        errorMessage: 'Este link de confirmação é inválido ou não foi encontrado.'
+      };
+    }
+
+    const rawAnswer =
+      row['answer'] ??
+      row['rsvp_status'] ??
+      row['resposta'] ??
+      invObj?.['rsvp_status'] ??
+      'convidado';
+    const rawMsg =
+      row['rsvp_message'] ??
+      row['msg'] ??
+      row['message'] ??
+      row['recado'] ??
+      row['response_message'] ??
+      invObj?.['rsvp_message'] ??
+      '';
+    const rawRespondedAt =
+      row['responded_at'] ?? row['answered_at'] ?? invObj?.['responded_at'] ?? null;
+
+    return {
+      ok: true,
+      data: {
+        inviteId: (row['invite_id'] ?? invObj?.['id']) ? String(row['invite_id'] ?? invObj?.['id']) : null,
+        firstName,
+        fullName: rawFullName || firstName,
+        eventTitle,
+        eventType: String(row['event_type'] ?? row['tipo'] ?? evObj?.['event_type'] ?? 'Evento').trim(),
+        eventDate,
+        startTime: String(row['start_time'] ?? row['hora_inicio'] ?? evObj?.['start_time'] ?? '').trim(),
+        endTime,
+        location: String(row['location'] ?? row['local'] ?? evObj?.['location'] ?? '').trim(),
+        meetingPoint: String(row['meeting_point'] ?? row['ponto_encontro'] ?? evObj?.['meeting_point'] ?? '').trim(),
+        pricePerPerson: Number(row['price_per_person'] ?? row['price'] ?? row['valor'] ?? evObj?.['price_per_person'] ?? 0) || 0,
+        whatToBring: String(row['what_to_bring'] ?? row['o_que_levar'] ?? evObj?.['what_to_bring'] ?? '').trim(),
+        description: String(row['description'] ?? row['descricao'] ?? evObj?.['description'] ?? '').trim(),
+        orgName: String(row['org_name'] ?? row['organization_name'] ?? oObj?.['name'] ?? '').trim(),
+        eventStatus: rawEventStatus || 'Confirmado',
+        rsvpStatus: this.normalizeRsvpStatus(rawAnswer),
+        rsvpMessage: rawMsg ? String(rawMsg).trim() : '',
+        respondedAt: rawRespondedAt ? String(rawRespondedAt) : null,
+        canChangeAnswer: row['can_change'] !== false
+      }
+    };
+  }
+
+  async getPublicRsvp(token: string): Promise<PublicRsvpResult> {
+    const cleanToken = (token || '').trim();
+    if (!cleanToken) {
+      return {
+        ok: false,
+        errorCode: 'invalid_link',
+        errorMessage: 'Link de confirmação inválido.'
+      };
+    }
+
+    const client = await this.supabaseService.getPublicClient();
+    if (!client) {
+      return {
+        ok: false,
+        errorCode: 'network',
+        errorMessage: 'Não foi possível conectar ao servidor neste momento.'
+      };
+    }
+
+    try {
+      const { data, error } = await client.rpc('rsvp_get', { t: cleanToken });
+      if (error) {
+        return { ok: false, ...this.classifyPublicError(error.message || '', error.code) };
+      }
+
+      const row = this.unwrapRpcRow(data);
+      if (!row) {
+        return {
+          ok: false,
+          errorCode: 'invalid_link',
+          errorMessage: 'Este link de confirmação é inválido ou não foi encontrado.'
+        };
+      }
+
+      return this.mapPublicRsvpRow(row);
+    } catch {
+      return {
+        ok: false,
+        errorCode: 'network',
+        errorMessage: 'Falha de conexão ao buscar seu convite. Verifique sua internet e tente novamente.'
+      };
+    }
+  }
+
+  async setPublicRsvp(token: string, answer: PublicRsvpAnswer, msg: string): Promise<PublicRsvpResult> {
+    const cleanToken = (token || '').trim();
+    if (!cleanToken) {
+      return {
+        ok: false,
+        errorCode: 'invalid_link',
+        errorMessage: 'Link de confirmação inválido.'
+      };
+    }
+
+    const client = await this.supabaseService.getPublicClient();
+    if (!client) {
+      return {
+        ok: false,
+        errorCode: 'network',
+        errorMessage: 'Não foi possível conectar ao servidor neste momento.'
+      };
+    }
+
+    try {
+      const cleanMsg = (msg || '').trim();
+      const { data, error } = await client.rpc('rsvp_set', {
+        t: cleanToken,
+        answer,
+        msg: cleanMsg || null
+      });
+
+      if (error) {
+        return { ok: false, ...this.classifyPublicError(error.message || '', error.code) };
+      }
+
+      const row = this.unwrapRpcRow(data);
+      if (row) {
+        if (row['ok'] === false || row['error'] || row['error_code']) {
+          return this.mapPublicRsvpRow(row);
+        }
+        if (row['event_title'] || row['title'] || row['titulo'] || row['event']) {
+          return this.mapPublicRsvpRow(row);
+        }
+      }
+
+      const refreshed = await this.getPublicRsvp(cleanToken);
+      if (refreshed.ok && refreshed.data) {
+        return {
+          ok: true,
+          data: {
+            ...refreshed.data,
+            rsvpStatus: answer,
+            rsvpMessage: cleanMsg,
+            respondedAt: refreshed.data.respondedAt || new Date().toISOString()
+          }
+        };
+      }
+      return refreshed;
+    } catch {
+      return {
+        ok: false,
+        errorCode: 'network',
+        errorMessage: 'Falha ao enviar sua resposta. Tente novamente em instantes.'
+      };
+    }
   }
 
   // --- Computed Stats & Cross-Module Queries ---

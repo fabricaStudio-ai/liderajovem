@@ -25,6 +25,7 @@ export interface Member {
 })
 export class SupabaseService {
   private supabase: SupabaseClient | null = null;
+  private publicSupabase: SupabaseClient | null = null;
   private authSubscription: Subscription | null = null;
   private supabaseAnonKey = '';
 
@@ -351,6 +352,45 @@ export class SupabaseService {
 
   getClient(): SupabaseClient | null {
     return this.supabase;
+  }
+
+  async getPublicClient(): Promise<SupabaseClient | null> {
+    if (typeof window === 'undefined') return null;
+    if (this.publicSupabase) return this.publicSupabase;
+
+    const envCreds = this.getBuildEnvCredentials();
+    let url = envCreds.url;
+    let anonKey = envCreds.anonKey;
+
+    if ((!url || !anonKey) && typeof environment !== 'undefined') {
+      url = (environment.supabaseUrl || '').trim();
+      anonKey = (environment.supabaseAnonKey || '').trim();
+    }
+
+    if (!url || !anonKey) {
+      try {
+        const response = await fetch('/api/config', { cache: 'no-store' });
+        if (response.ok) {
+          const data = (await response.json()) as { supabaseUrl?: string; supabaseAnonKey?: string };
+          url = (data.supabaseUrl || '').trim();
+          anonKey = (data.supabaseAnonKey || '').trim();
+        }
+      } catch {
+        // Ignore network/config fetch error
+      }
+    }
+
+    if (!url || !anonKey) return null;
+
+    const cleanUrl = url.replace(/\/+$/, '');
+    this.publicSupabase = createClient(cleanUrl, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false
+      }
+    });
+    return this.publicSupabase;
   }
 
   getAnonKey(): string {

@@ -75,6 +75,7 @@ export interface Meeting {
   date: string;
   name: string;
   type: MeetingType;
+  agenda_event_id?: string | null;
 }
 
 export interface AttendanceRecord {
@@ -174,6 +175,18 @@ export class LiderJovemService {
   campaigns = signal<OrderCampaign[]>([]);
   orders = signal<YouthOrder[]>([]);
   themeMode = signal<ThemeMode>('automatico');
+
+  requestedMeetingAction = signal<{ meetingId: string; seq: number } | null>(null);
+  private meetingActionSeq = 0;
+
+  requestOpenMeeting(meetingId: string) {
+    this.meetingActionSeq += 1;
+    this.requestedMeetingAction.set({ meetingId, seq: this.meetingActionSeq });
+  }
+
+  clearRequestedMeeting() {
+    this.requestedMeetingAction.set(null);
+  }
 
   pixSettings = computed<PixSettings>(() => {
     const org = this.supabaseService.currentOrg();
@@ -484,7 +497,23 @@ export class LiderJovemService {
       }
 
       const { data: meetingsData } = await client.from('meetings').select('*').eq('org_id', orgId);
-      if (meetingsData?.length) this.meetings.set(meetingsData as Meeting[]);
+      if (meetingsData?.length) {
+        const prevMeetings = this.meetings();
+        this.meetings.set(meetingsData.map((m: Record<string, unknown>) => {
+          const prev = prevMeetings.find(p => p.id === String(m['id']));
+          const hasAgendaEventId = 'agenda_event_id' in m;
+          return {
+            id: String(m['id']),
+            org_id: String(m['org_id'] || orgId),
+            date: String(m['date']),
+            name: String(m['name']),
+            type: (m['type'] || 'culto') as MeetingType,
+            agenda_event_id: hasAgendaEventId
+              ? (m['agenda_event_id'] ? String(m['agenda_event_id']) : null)
+              : (prev?.agenda_event_id ?? null)
+          };
+        }));
+      }
 
       const { data: attData } = await client.from('attendance').select('*').eq('org_id', orgId);
       if (attData?.length) {
@@ -1148,16 +1177,32 @@ export class LiderJovemService {
   async addMeeting(meeting: Omit<Meeting, 'id' | 'org_id'>): Promise<string> {
     const org = this.supabaseService.currentOrg();
     const id = 'm_' + Date.now();
-    const newMeeting: Meeting = { ...meeting, id, org_id: org?.id || 'demo' };
+    const newMeeting: Meeting = {
+      ...meeting,
+      id,
+      org_id: org?.id || 'demo',
+      agenda_event_id: meeting.agenda_event_id ?? null
+    };
 
     const client = this.supabaseService.getClient();
     if (org && client) {
-      const { data, error } = await client.from('meetings').insert({
+      const payload: Record<string, unknown> = {
         org_id: org.id,
         name: meeting.name.trim(),
         date: meeting.date,
         type: meeting.type
-      }).select().single();
+      };
+      if (meeting.agenda_event_id && !meeting.agenda_event_id.startsWith('ag_')) {
+        payload['agenda_event_id'] = meeting.agenda_event_id;
+      }
+
+      let { data, error } = await client.from('meetings').insert(payload).select().single();
+      if (error && (error.message || '').includes("Could not find the 'agenda_event_id' column")) {
+        delete payload['agenda_event_id'];
+        const retry = await client.from('meetings').insert(payload).select().single();
+        data = retry.data;
+        error = retry.error;
+      }
       if (error) {
         throw new Error(translateSupabaseError(error, 'Erro ao criar encontro.'));
       }
@@ -1178,13 +1223,29 @@ export class LiderJovemService {
     const cleanPatch: Partial<Meeting> = {
       ...(updated.name !== undefined ? { name: updated.name.trim() } : {}),
       ...(updated.date !== undefined ? { date: updated.date } : {}),
-      ...(updated.type !== undefined ? { type: updated.type } : {})
+      ...(updated.type !== undefined ? { type: updated.type } : {}),
+      ...(updated.agenda_event_id !== undefined ? { agenda_event_id: updated.agenda_event_id } : {})
     };
 
     if (client && !id.startsWith('m_')) {
-      let query = client.from('meetings').update(cleanPatch).eq('id', id);
+      const dbPatch: Record<string, unknown> = { ...cleanPatch };
+      if (typeof dbPatch['agenda_event_id'] === 'string' && dbPatch['agenda_event_id'].startsWith('ag_')) {
+        dbPatch['agenda_event_id'] = null;
+      }
+      let query = client.from('meetings').update(dbPatch).eq('id', id);
       if (org?.id) query = query.eq('org_id', org.id);
-      const { error } = await query;
+      let { error } = await query;
+      if (error && (error.message || '').includes("Could not find the 'agenda_event_id' column")) {
+        delete dbPatch['agenda_event_id'];
+        if (Object.keys(dbPatch).length > 0) {
+          let retryQuery = client.from('meetings').update(dbPatch).eq('id', id);
+          if (org?.id) retryQuery = retryQuery.eq('org_id', org.id);
+          const retry = await retryQuery;
+          error = retry.error;
+        } else {
+          error = null;
+        }
+      }
       if (error) {
         throw new Error(translateSupabaseError(error, 'Erro ao atualizar encontro.'));
       }
