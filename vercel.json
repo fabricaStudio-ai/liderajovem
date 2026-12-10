@@ -1,0 +1,9 @@
+{
+  "outputDirectory": "dist/app/browser",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
