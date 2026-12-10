@@ -75,7 +75,7 @@ export function translateSupabaseError(
     msgLower.includes('row-level security') ||
     msgLower.includes('insufficient privilege')
   ) {
-    return 'Permissão negada no Supabase. Verifique seu papel na organização ou as políticas de acesso.';
+    return `Permissão negada no Supabase (${rawMessage || 'RLS'}). Verifique seu papel na organização ou as políticas de acesso.`;
   }
 
   if (code === '23505' || msgLower.includes('duplicate key') || msgLower.includes('already exists')) {
@@ -87,23 +87,29 @@ export function translateSupabaseError(
   }
 
   if (code === '23502' || msgLower.includes('null value in column')) {
-    return 'Preencha todos os campos obrigatórios antes de salvar.';
+    const colMatch = rawMessage.match(/column "([^"]+)"/);
+    return colMatch?.[1]
+      ? `Preencha o campo obrigatório "${colMatch[1]}" antes de salvar.`
+      : 'Preencha todos os campos obrigatórios antes de salvar.';
   }
 
   if (code === '23514' || msgLower.includes('violates check constraint')) {
-    return 'Valor inválido para um dos campos selecionados. Confira tipo e status.';
+    const constraintMatch = rawMessage.match(/constraint "([^"]+)"/);
+    return constraintMatch?.[1]
+      ? `Valor inválido para a regra "${constraintMatch[1]}". Confira os dados informados.`
+      : 'Valor inválido para um dos campos selecionados. Confira tipo e status.';
   }
 
   if (code === '22P02' || msgLower.includes('invalid input syntax')) {
-    return 'Formato de dado inválido. Confira datas, números ou campos preenchidos.';
+    return 'Formato de dado inválido. Confira datas, números ou identificadores preenchidos.';
   }
 
   if (code === 'PGRST116') {
     return 'Registro não encontrado no banco de dados.';
   }
 
-  if (code === 'PGRST204' || code === '42703' || msgLower.includes('could not find the')) {
-    return 'Algum campo opcional não existe na tabela do Supabase.';
+  if (code === 'PGRST204' || code === '42703' || msgLower.includes('could not find the') || msgLower.includes('does not exist')) {
+    return `Campo ou tabela não encontrado no Supabase: ${rawMessage}`;
   }
 
   if (
@@ -119,5 +125,5 @@ export function translateSupabaseError(
     return 'Sua sessão expirou. Entre novamente para continuar.';
   }
 
-  return rawMessage || fallback;
+  return rawMessage ? `${fallback} (${rawMessage})` : fallback;
 }

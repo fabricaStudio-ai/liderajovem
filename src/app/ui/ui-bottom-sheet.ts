@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
 import { UiIcon } from './ui-icon';
 
 @Component({
@@ -53,7 +53,35 @@ import { UiIcon } from './ui-icon';
         </div>
 
         <!-- Scrollable Body -->
-        <div class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 min-h-0 space-y-4">
+        <div
+          #scrollBody
+          (touchstart)="onTouchStart($event)"
+          (touchmove)="onTouchMove($event)"
+          (touchend)="onTouchEnd()"
+          (touchcancel)="onTouchEnd()"
+          class="px-5 sm:px-6 py-4 overflow-y-auto flex-1 min-h-0 space-y-4"
+        >
+          @if (pullToRefresh() && (pullDistance() > 8 || refreshing())) {
+            <div
+              class="flex items-center justify-center gap-2 text-xs font-bold text-[#6D5DFB] dark:text-indigo-300 transition-all overflow-hidden"
+              [style.height.px]="refreshing() ? 36 : Math.min(48, Math.round(pullDistance() * 0.65))"
+            >
+              <app-ui-icon
+                name="refresh-cw"
+                [size]="14"
+                [iconClass]="refreshing() ? 'animate-spin' : (pullDistance() >= 56 ? 'rotate-180 transition-transform' : 'transition-transform')"
+              />
+              <span>
+                @if (refreshing()) {
+                  Atualizando...
+                } @else if (pullDistance() >= 56) {
+                  Solte para atualizar
+                } @else {
+                  Puxe para atualizar
+                }
+              </span>
+            </div>
+          }
           <ng-content />
         </div>
 
@@ -69,13 +97,22 @@ import { UiIcon } from './ui-icon';
   }
 })
 export class UiBottomSheet {
+  protected readonly Math = Math;
+  scrollBodyRef = viewChild<ElementRef<HTMLDivElement>>('scrollBody');
+
   title = input.required<string>();
   subtitle = input<string | null>(null);
   size = input<'sm' | 'md' | 'lg'>('md');
   zIndex = input<number>(60);
   closeOnBackdrop = input<boolean>(true);
+  pullToRefresh = input<boolean>(false);
+  refreshing = input<boolean>(false);
 
   closed = output<void>();
+  refreshed = output<void>();
+
+  pullDistance = signal(0);
+  private touchStartY: number | null = null;
 
   panelClass = computed(() => {
     const maxW =
@@ -86,6 +123,42 @@ export class UiBottomSheet {
           : 'sm:max-w-lg';
     return `relative z-10 lj-sheet-enter w-full ${maxW} bg-white dark:bg-[#131A2E] border-t sm:border border-slate-200/80 dark:border-white/[0.06] rounded-t-3xl sm:rounded-3xl shadow-[var(--lj-shadow-float)] max-h-[92dvh] flex flex-col overflow-hidden`;
   });
+
+  onTouchStart(event: TouchEvent) {
+    if (!this.pullToRefresh() || this.refreshing()) return;
+    const body = this.scrollBodyRef()?.nativeElement;
+    if (!body || body.scrollTop > 2) {
+      this.touchStartY = null;
+      return;
+    }
+    this.touchStartY = event.touches[0]?.clientY ?? null;
+  }
+
+  onTouchMove(event: TouchEvent) {
+    if (!this.pullToRefresh() || this.touchStartY === null || this.refreshing()) return;
+    const body = this.scrollBodyRef()?.nativeElement;
+    if (!body || body.scrollTop > 2) {
+      this.touchStartY = null;
+      this.pullDistance.set(0);
+      return;
+    }
+    const currentY = event.touches[0]?.clientY ?? this.touchStartY;
+    const delta = currentY - this.touchStartY;
+    if (delta > 0) {
+      this.pullDistance.set(Math.min(84, delta));
+    } else {
+      this.pullDistance.set(0);
+    }
+  }
+
+  onTouchEnd() {
+    if (!this.pullToRefresh()) return;
+    if (this.pullDistance() >= 56 && !this.refreshing()) {
+      this.refreshed.emit();
+    }
+    this.touchStartY = null;
+    this.pullDistance.set(0);
+  }
 
   onBackdropClick() {
     if (this.closeOnBackdrop()) {

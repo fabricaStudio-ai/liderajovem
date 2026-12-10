@@ -787,8 +787,8 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                           {{ item.paymentStatus }}
                         </span>
                       }
-                      <span [class]="rsvpBadgeClass(item.invite.rsvp_status)">
-                        {{ rsvpLabel(item.invite.rsvp_status) }}
+                      <span [class]="rsvpBadgeClass(item.invite.rsvp)">
+                        {{ rsvpLabel(item.invite.rsvp) }}
                       </span>
                     </div>
                   </div>

@@ -5,6 +5,7 @@ import {
   effect,
   ElementRef,
   inject,
+  OnDestroy,
   signal,
   viewChild
 } from '@angular/core';
@@ -24,9 +25,12 @@ import {
   MessageTemplate,
   MessageTemplateType
 } from '../../services/events.service';
+import { RealtimeChannel } from '@supabase/supabase-js';
 import { LiderJovemService, Youth } from '../../services/lider-jovem.service';
+import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { ConfettiService } from '../../services/confetti.service';
+import { translateSupabaseError } from '../../utils/validation';
 import { UiIcon } from '../../ui/ui-icon';
 import { UiAvatar } from '../../ui/ui-avatar';
 import { UiButton } from '../../ui/ui-button';
@@ -378,9 +382,22 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
           [title]="ev.title"
           [subtitle]="ev.event_type + ' · ' + formatDateBr(ev.event_date)"
           size="lg"
+          [pullToRefresh]="true"
+          [refreshing]="invitesLoading()"
+          (refreshed)="atualizarLista(ev.id)"
           (closed)="closeDetailModal()"
         >
           <div sheet-header-actions class="flex items-center gap-1.5">
+            <button
+              type="button"
+              (click)="atualizarLista(ev.id)"
+              [disabled]="invitesLoading()"
+              class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer disabled:opacity-50"
+              title="Atualizar lista de convidados"
+              aria-label="Atualizar lista de convidados"
+            >
+              <app-ui-icon name="refresh-cw" [size]="16" [iconClass]="invitesLoading() ? 'animate-spin text-[#6D5DFB]' : ''" />
+            </button>
             <button
               type="button"
               (click)="exportEventIcs(ev)"
@@ -413,7 +430,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
             <div class="flex bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl gap-1">
               <button
                 type="button"
-                (click)="detailTab.set('convidados')"
+                (click)="selectDetailTab('convidados', ev.id)"
                 [class.bg-white]="detailTab() === 'convidados'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'convidados'"
                 [class.shadow-sm]="detailTab() === 'convidados'"
@@ -423,7 +440,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               </button>
               <button
                 type="button"
-                (click)="detailTab.set('painel')"
+                (click)="selectDetailTab('painel', ev.id)"
                 [class.bg-white]="detailTab() === 'painel'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'painel'"
                 [class.shadow-sm]="detailTab() === 'painel'"
@@ -433,7 +450,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               </button>
               <button
                 type="button"
-                (click)="detailTab.set('mensagens')"
+                (click)="selectDetailTab('mensagens', ev.id)"
                 [class.bg-white]="detailTab() === 'mensagens'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'mensagens'"
                 [class.shadow-sm]="detailTab() === 'mensagens'"
@@ -442,6 +459,18 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                 Mensagens
               </button>
             </div>
+
+            @if (invitesError(); as errMsg) {
+              <div class="p-3 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/30 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-300">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <app-ui-icon name="alert-triangle" [size]="16" iconClass="text-[#EF4444] shrink-0" />
+                  <span class="font-semibold break-words">{{ errMsg }}</span>
+                </div>
+                <app-ui-button variant="outline" size="sm" icon="refresh-cw" [loading]="invitesLoading()" (clicked)="atualizarLista(ev.id)">
+                  Tentar novamente
+                </app-ui-button>
+              </div>
+            }
 
             <!-- TAB 1: PAINEL DO EVENTO -->
             @if (detailTab() === 'painel') {
@@ -598,10 +627,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                                 <div class="font-bold text-slate-900 dark:text-white text-xs truncate">
                                   {{ y ? y.name : 'Jovem removido' }}
                                 </div>
-                                <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap tabular-nums">
-                                  <span [class]="rsvpBadgeClass(inv.rsvp_status)">{{ rsvpLabel(inv.rsvp_status) }}</span>
-                                  @if (inv.responded_at) {
-                                    <span>· {{ inv.responded_at | date:'dd/MM HH:mm' }}</span>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap tabular-nums mt-0.5">
+                                  <span [class]="rsvpPillClass(inv.rsvp)">{{ rsvpLabel(inv.rsvp) }}</span>
+                                  @if (inv.rsvp_at) {
+                                    <span>· {{ inv.rsvp_at | date:'dd/MM HH:mm' }}</span>
                                   }
                                 </div>
                               </div>
@@ -620,9 +649,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             }
                           </div>
 
-                          @if (inv.rsvp_message) {
+                          @if (inv.rsvp_msg) {
                             <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-[11px] text-slate-700 dark:text-slate-200">
-                              <strong class="text-[#22C55E]">Recado do jovem:</strong> "{{ inv.rsvp_message }}"
+                              <strong class="text-[#22C55E]">Recado do jovem:</strong> "{{ inv.rsvp_msg }}"
                             </div>
                           }
 
@@ -631,9 +660,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                               @for (opt of rsvpOptions; track opt.key) {
                                 <button
                                   type="button"
+                                  [disabled]="updatingInviteId() === inv.id"
                                   (click)="setRsvp(inv, opt.key)"
-                                  class="py-1 px-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer text-center truncate"
-                                  [class]="inv.rsvp_status === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
+                                  class="py-1 px-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer disabled:opacity-60 text-center truncate"
+                                  [class]="inv.rsvp === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
                                 >
                                   {{ opt.label }}
                                 </button>
@@ -740,40 +770,52 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
             <!-- TAB 2: CONVIDADOS E CONFIRMAÇÃO -->
             @if (detailTab() === 'convidados') {
+              @let rsvpCounts = guestRsvpCounts();
               <div class="space-y-4 text-xs">
-                <!-- Add Guests Toolbar -->
-                @if (canEdit()) {
-                  <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="font-bold text-slate-800 dark:text-slate-100">Convidar jovens</span>
-                      <div class="flex flex-wrap gap-1.5">
+                <!-- Add Guests & Refresh Toolbar -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-bold text-slate-800 dark:text-slate-100">
+                      Lista de convidados
+                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <app-ui-button
+                        variant="outline"
+                        size="sm"
+                        icon="refresh-cw"
+                        [loading]="invitesLoading()"
+                        (clicked)="atualizarLista(ev.id)"
+                      >
+                        Atualizar
+                      </app-ui-button>
+                      @if (canEdit()) {
                         <app-ui-button variant="primary" size="sm" icon="users" (clicked)="inviteAllActive(ev.id)">
                           Todos ativos
                         </app-ui-button>
                         <app-ui-button variant="outline" size="sm" icon="user-plus" (clicked)="openInvitePickerModal(ev.id)">
-                          Por grupo ou individual
+                          Escolher
                         </app-ui-button>
-                      </div>
+                      }
                     </div>
                   </div>
-                }
+                </div>
 
-                <!-- Guest Filters -->
+                <!-- Guest Filters (Computed from event_invites.rsvp) -->
                 <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                   <app-ui-chip [active]="guestFilter() === 'todos'" tone="indigo" (clicked)="guestFilter.set('todos')">
-                    Todos ({{ invites.length }})
+                    Todos ({{ rsvpCounts.todos }})
                   </app-ui-chip>
                   <app-ui-chip [active]="guestFilter() === 'confirmado'" tone="emerald" (clicked)="guestFilter.set('confirmado')">
-                    Confirmados ({{ stats.confirmedCount }})
+                    Confirmados ({{ rsvpCounts.confirmado }})
                   </app-ui-chip>
                   <app-ui-chip [active]="guestFilter() === 'convidado'" tone="amber" (clicked)="guestFilter.set('convidado')">
-                    Convidados ({{ stats.pendingResponseCount }})
+                    Convidados ({{ rsvpCounts.convidado }})
                   </app-ui-chip>
                   <app-ui-chip [active]="guestFilter() === 'talvez'" tone="cyan" (clicked)="guestFilter.set('talvez')">
-                    Talvez ({{ stats.maybeCount }})
+                    Talvez ({{ rsvpCounts.talvez }})
                   </app-ui-chip>
                   <app-ui-chip [active]="guestFilter() === 'nao_vai'" tone="rose" (clicked)="guestFilter.set('nao_vai')">
-                    Não vai ({{ stats.declinedCount }})
+                    Não vão ({{ rsvpCounts.nao_vai }})
                   </app-ui-chip>
                   @if (ev.requires_authorization) {
                     <app-ui-chip [active]="guestFilter() === 'faltam_autorizacao'" tone="gold" icon="shield-alert" (clicked)="guestFilter.set('faltam_autorizacao')">
@@ -782,7 +824,12 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                   }
                 </div>
 
-                @if (filteredInvites().length === 0) {
+                @if (invitesLoading() && invites.length === 0) {
+                  <div class="space-y-2.5 animate-pulse">
+                    <div class="h-24 rounded-2xl bg-slate-100 dark:bg-white/[0.04]"></div>
+                    <div class="h-24 rounded-2xl bg-slate-100 dark:bg-white/[0.04]"></div>
+                  </div>
+                } @else if (filteredInvites().length === 0) {
                   <div class="text-center py-8 text-slate-400">
                     @if (invites.length === 0) {
                       Nenhum jovem convidado ainda. Use os botões acima para convidar.
@@ -805,6 +852,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                                 <span class="font-bold text-slate-900 dark:text-white text-sm truncate">
                                   {{ y ? y.name : 'Jovem removido' }}
                                 </span>
+                                <span [class]="rsvpPillClass(inv.rsvp)">
+                                  {{ rsvpLabel(inv.rsvp) }}
+                                </span>
                                 @if (inv.message_sent_at) {
                                   <span class="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#22C55E]">
                                     <app-ui-icon name="check-check" [size]="12" />
@@ -812,10 +862,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                                   </span>
                                 }
                               </div>
-                              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
+                              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums mt-0.5">
                                 <span>{{ y?.cellGroup || 'Sem grupo' }}</span>
-                                @if (inv.responded_at) {
-                                  <span>· Resp. {{ inv.responded_at | date:'dd/MM HH:mm' }}</span>
+                                @if (inv.rsvp_at) {
+                                  <span>· Resposta em {{ inv.rsvp_at | date:'dd/MM/yyyy HH:mm' }}</span>
                                 }
                                 @if (ev.price_per_person > 0) {
                                   <span>·</span>
@@ -888,9 +938,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           </div>
                         </div>
 
-                        @if (inv.rsvp_message) {
-                          <div class="px-2.5 py-1.5 rounded-xl bg-emerald-50/70 dark:bg-[#22C55E]/10 border border-[#22C55E]/25 text-[11px] text-slate-700 dark:text-slate-200">
-                            <strong class="text-[#22C55E]">Recado do jovem:</strong> "{{ inv.rsvp_message }}"
+                        @if (inv.rsvp_msg) {
+                          <div class="px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-[#22C55E]/10 border border-[#22C55E]/25 text-[11px] text-slate-700 dark:text-slate-200">
+                            <strong class="text-[#22C55E]">Recado:</strong> "{{ inv.rsvp_msg }}"
                           </div>
                         }
 
@@ -900,16 +950,16 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           </div>
                         }
 
-                        <!-- One-tap RSVP Status Switcher + Quick Payment -->
+                        <!-- One-tap RSVP Status Switcher (Writes directly to event_invites.rsvp) + Quick Payment -->
                         <div class="flex flex-wrap items-center justify-between gap-2">
                           <div class="grid grid-cols-4 gap-1 flex-1 min-w-[240px]">
                             @for (opt of rsvpOptions; track opt.key) {
                               <button
                                 type="button"
-                                [disabled]="!canEdit()"
+                                [disabled]="!canEdit() || updatingInviteId() === inv.id"
                                 (click)="setRsvp(inv, opt.key)"
-                                class="py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer disabled:cursor-default text-center truncate"
-                                [class]="inv.rsvp_status === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
+                                class="py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer disabled:cursor-default disabled:opacity-60 text-center truncate"
+                                [class]="inv.rsvp === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
                               >
                                 {{ opt.label }}
                               </button>
@@ -1116,7 +1166,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           </div>
                         </div>
                         <span class="px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
-                          {{ rsvpLabel(qItem.invite.rsvp_status) }}
+                          {{ rsvpLabel(qItem.invite.rsvp) }}
                         </span>
                       </div>
 
@@ -1317,7 +1367,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                 <td class="py-1.5 pr-3">{{ idx + 1 }}</td>
                 <td class="py-1.5 pr-3 font-medium">{{ row.youth ? row.youth.name : 'Jovem removido' }}</td>
                 <td class="py-1.5 pr-3">{{ row.youth?.cellGroup || '-' }}</td>
-                <td class="py-1.5 pr-3">{{ rsvpLabel(row.invite.rsvp_status) }}</td>
+                <td class="py-1.5 pr-3">{{ rsvpLabel(row.invite.rsvp) }}</td>
                 @if (printEv.requires_authorization) {
                   <td class="py-1.5 pr-3">{{ row.invite.authorization_ok ? 'OK' : 'Pendente' }}</td>
                 }
@@ -1332,11 +1382,17 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
     }
   `
 })
-export class EventosComponent {
+export class EventosComponent implements OnDestroy {
   private eventsService = inject(EventsService);
   private liderService = inject(LiderJovemService);
+  private supabaseService = inject(SupabaseService);
   private toastService = inject(ToastService);
   private confetti = inject(ConfettiService);
+
+  private invitesChannel: RealtimeChannel | null = null;
+  private invitesPollTimer: ReturnType<typeof setInterval> | null = null;
+  private realtimeTimeoutTimer: ReturnType<typeof setTimeout> | null = null;
+  private subscribedEventId: string | null = null;
 
   templateTextareaRef = viewChild<ElementRef<HTMLTextAreaElement>>('templateTextarea');
 
@@ -1367,6 +1423,13 @@ export class EventosComponent {
   panelRsvpFilter = signal<'todos' | InviteRsvpStatus>('confirmado');
   openingAttendance = signal(false);
   eventToDelete = signal<AgendaEvent | null>(null);
+
+  // Fresh Supabase event_invites state & Realtime status for the open event screen
+  eventInvitesFromDb = signal<EventInvite[]>([]);
+  invitesLoading = signal(false);
+  invitesError = signal<string | null>(null);
+  updatingInviteId = signal<string | null>(null);
+  realtimeState = signal<'connecting' | 'subscribed' | 'error'>('connecting');
 
   // Invite picker modal
   showInvitePicker = signal(false);
@@ -1429,6 +1492,10 @@ export class EventosComponent {
     });
   }
 
+  ngOnDestroy() {
+    this.teardownEventRealtime();
+  }
+
   counts = computed(() => {
     const all = this.eventsService.events();
     return {
@@ -1459,7 +1526,21 @@ export class EventosComponent {
   currentEventInvites = computed(() => {
     const ev = this.selectedEvent();
     if (!ev) return [];
-    return this.eventsService.getInvitesForEvent(ev.id);
+    const dbRows = this.eventInvitesFromDb().filter(i => i.event_id === ev.id);
+    return dbRows.length > 0 || !this.invitesLoading()
+      ? dbRows
+      : this.eventsService.getInvitesForEvent(ev.id);
+  });
+
+  guestRsvpCounts = computed(() => {
+    const list = this.currentEventInvites();
+    return {
+      todos: list.length,
+      confirmado: list.filter(i => i.rsvp === 'confirmado').length,
+      convidado: list.filter(i => i.rsvp === 'convidado').length,
+      talvez: list.filter(i => i.rsvp === 'talvez').length,
+      nao_vai: list.filter(i => i.rsvp === 'nao_vai').length
+    };
   });
 
   currentEventGuestRows = computed(() => {
@@ -1481,18 +1562,18 @@ export class EventosComponent {
     return this.currentEventGuestRows().filter(row => {
       if (f === 'todos') return true;
       if (f === 'faltam_autorizacao') {
-        return Boolean(ev?.requires_authorization) && !row.invite.authorization_ok && row.invite.rsvp_status !== 'nao_vai';
+        return Boolean(ev?.requires_authorization) && !row.invite.authorization_ok && row.invite.rsvp !== 'nao_vai';
       }
-      return row.invite.rsvp_status === f;
+      return row.invite.rsvp === f;
     });
   });
 
   panelFilteredInvites = computed(() => {
     const f = this.panelRsvpFilter();
-    const rows = this.currentEventGuestRows().filter(row => f === 'todos' || row.invite.rsvp_status === f);
+    const rows = this.currentEventGuestRows().filter(row => f === 'todos' || row.invite.rsvp === f);
     return [...rows].sort((a, b) => {
-      const ta = a.invite.responded_at ? new Date(a.invite.responded_at).getTime() : 0;
-      const tb = b.invite.responded_at ? new Date(b.invite.responded_at).getTime() : 0;
+      const ta = a.invite.rsvp_at ? new Date(a.invite.rsvp_at).getTime() : 0;
+      const tb = b.invite.rsvp_at ? new Date(b.invite.rsvp_at).getTime() : 0;
       if (ta !== tb) return tb - ta;
       return (a.youth?.name || '').localeCompare(b.youth?.name || '');
     });
@@ -1523,9 +1604,9 @@ export class EventosComponent {
     return this.currentEventGuestRows()
       .filter((row): row is { invite: EventInvite; youth: Youth; payment: ReturnType<EventsService['getYouthPaymentInfo']> } => Boolean(row.youth))
       .filter(row => {
-        if (qFilter === 'nao_respondeu') return row.invite.rsvp_status === 'convidado';
-        if (qFilter === 'nao_pagou') return row.payment.status !== 'pago' && row.payment.status !== 'gratuito' && row.invite.rsvp_status !== 'nao_vai';
-        if (qFilter === 'confirmados') return row.invite.rsvp_status === 'confirmado';
+        if (qFilter === 'nao_respondeu') return row.invite.rsvp === 'convidado';
+        if (qFilter === 'nao_pagou') return row.payment.status !== 'pago' && row.payment.status !== 'gratuito' && row.invite.rsvp !== 'nao_vai';
+        if (qFilter === 'confirmados') return row.invite.rsvp === 'confirmado';
         return true;
       })
       .map(row => {
@@ -1613,7 +1694,7 @@ export class EventosComponent {
       case 'confirmado': return 'Confirmado';
       case 'talvez': return 'Talvez';
       case 'nao_vai': return 'Não vai';
-      default: return 'Sem resposta';
+      default: return 'Convidado';
     }
   }
 
@@ -1623,6 +1704,16 @@ export class EventosComponent {
       case 'talvez': return 'font-bold text-sky-600 dark:text-sky-400';
       case 'nao_vai': return 'font-bold text-[#EF4444]';
       default: return 'font-bold text-amber-700 dark:text-amber-300';
+    }
+  }
+
+  rsvpPillClass(status: InviteRsvpStatus): string {
+    const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0';
+    switch (status) {
+      case 'confirmado': return `${base} bg-[#22C55E]/15 text-emerald-700 dark:text-emerald-300`;
+      case 'talvez': return `${base} bg-sky-500/15 text-sky-700 dark:text-sky-300`;
+      case 'nao_vai': return `${base} bg-[#EF4444]/15 text-rose-700 dark:text-rose-300`;
+      default: return `${base} bg-amber-500/15 text-amber-800 dark:text-amber-300`;
     }
   }
 
@@ -1841,7 +1932,7 @@ export class EventosComponent {
     }
   }
 
-  // --- Event Detail ---
+  // --- Event Detail & Live Supabase Sync ---
   openEventDetail(
     ev: AgendaEvent,
     tab: EventDetailTab = 'convidados',
@@ -1856,6 +1947,8 @@ export class EventosComponent {
     this.clipboardFallbackText.set(null);
     this.queueIndex.set(0);
     this.pendingSentInviteId.set(null);
+    this.invitesError.set(null);
+    this.eventInvitesFromDb.set([]);
 
     const templates = this.eventsService.getTemplatesForEvent(ev.id);
     const chosen = preferredTemplateType
@@ -1864,11 +1957,168 @@ export class EventosComponent {
     if (chosen) {
       this.selectTemplate(chosen);
     }
+
+    this.eventsService.setActiveDetailEventId(ev.id);
+    void this.atualizarLista(ev.id);
+    this.subscribeEventInvitesRealtime(ev.id);
+  }
+
+  selectDetailTab(tab: EventDetailTab, eventId: string) {
+    this.detailTab.set(tab);
+    if (tab === 'convidados' || tab === 'painel') {
+      void this.atualizarLista(eventId, { silent: true });
+    }
   }
 
   closeDetailModal() {
+    this.teardownEventRealtime();
     this.selectedEventId.set(null);
+    this.eventInvitesFromDb.set([]);
+    this.invitesError.set(null);
     this.pendingSentInviteId.set(null);
+  }
+
+  async atualizarLista(eventId: string, opts?: { silent?: boolean }) {
+    if (!eventId) return;
+    if (!opts?.silent) {
+      this.invitesLoading.set(true);
+    }
+    this.invitesError.set(null);
+    try {
+      const fresh = await this.eventsService.fetchInvitesForEvent(eventId);
+      if (this.selectedEventId() === eventId) {
+        this.eventInvitesFromDb.set(fresh);
+      }
+    } catch (e: unknown) {
+      const msg = translateSupabaseError(e, 'Erro ao carregar convidados no Supabase.');
+      if (this.selectedEventId() === eventId) {
+        this.invitesError.set(msg);
+      }
+      if (!opts?.silent) {
+        this.toastService.error(msg);
+      }
+    } finally {
+      if (!opts?.silent) {
+        this.invitesLoading.set(false);
+      }
+    }
+  }
+
+  private subscribeEventInvitesRealtime(eventId: string) {
+    this.teardownEventRealtime();
+    this.subscribedEventId = eventId;
+    this.realtimeState.set('connecting');
+
+    const supabase = this.supabaseService.getClient();
+    if (!supabase || typeof window === 'undefined' || eventId.startsWith('ag_')) {
+      this.realtimeState.set('error');
+      this.startFallbackPolling(eventId);
+      return;
+    }
+
+    try {
+      const channel = supabase
+        .channel('invites-' + eventId)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'event_invites',
+            filter: 'event_id=eq.' + eventId
+          },
+          payload => {
+            void this.handleEventRealtimeChange(
+              eventId,
+              payload as { eventType?: string; new?: Record<string, unknown>; old?: Record<string, unknown> }
+            );
+          }
+        )
+        .subscribe(status => {
+          if (this.subscribedEventId !== eventId) return;
+          if (status === 'SUBSCRIBED') {
+            this.realtimeState.set('subscribed');
+            if (this.realtimeTimeoutTimer) {
+              clearTimeout(this.realtimeTimeoutTimer);
+              this.realtimeTimeoutTimer = null;
+            }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            this.realtimeState.set('error');
+          }
+        });
+
+      this.invitesChannel = channel;
+
+      // If Realtime does not connect within 6s, activate Plan B polling every 20s
+      this.realtimeTimeoutTimer = setTimeout(() => {
+        if (this.subscribedEventId === eventId && this.realtimeState() === 'connecting') {
+          this.realtimeState.set('error');
+        }
+      }, 6000);
+
+      this.startFallbackPolling(eventId);
+    } catch {
+      this.realtimeState.set('error');
+      this.startFallbackPolling(eventId);
+    }
+  }
+
+  private startFallbackPolling(eventId: string) {
+    if (this.invitesPollTimer) {
+      clearInterval(this.invitesPollTimer);
+    }
+    this.invitesPollTimer = setInterval(() => {
+      if (this.selectedEventId() === eventId && this.realtimeState() !== 'subscribed') {
+        void this.atualizarLista(eventId, { silent: true });
+      }
+    }, 20000);
+  }
+
+  private teardownEventRealtime() {
+    this.subscribedEventId = null;
+    this.eventsService.setActiveDetailEventId(null);
+
+    if (this.realtimeTimeoutTimer) {
+      clearTimeout(this.realtimeTimeoutTimer);
+      this.realtimeTimeoutTimer = null;
+    }
+    if (this.invitesPollTimer) {
+      clearInterval(this.invitesPollTimer);
+      this.invitesPollTimer = null;
+    }
+    if (this.invitesChannel) {
+      const supabase = this.supabaseService.getClient();
+      if (supabase) {
+        void supabase.removeChannel(this.invitesChannel);
+      }
+      this.invitesChannel = null;
+    }
+  }
+
+  private async handleEventRealtimeChange(
+    eventId: string,
+    payload: { eventType?: string; new?: Record<string, unknown>; old?: Record<string, unknown> }
+  ) {
+    if (this.selectedEventId() !== eventId) return;
+
+    const newRow = payload.new;
+    const oldRow = payload.old;
+    const inviteId = newRow?.['id'] ? String(newRow['id']) : '';
+    const prevRow = inviteId ? this.currentEventInvites().find(i => i.id === inviteId) : undefined;
+    const prevRaw = oldRow?.['rsvp'] ?? prevRow?.rsvp;
+    const newRaw = newRow?.['rsvp'] ?? newRow?.['rsvp_status'] ?? newRow?.['status'];
+    const youthId = newRow?.['youth_id'] ? String(newRow['youth_id']) : (prevRow?.youth_id || '');
+
+    await this.atualizarLista(eventId, { silent: true });
+
+    if (
+      String(newRaw || '').trim().toLowerCase() === 'confirmado' &&
+      String(prevRaw || '').trim().toLowerCase() !== 'confirmado' &&
+      (!inviteId || !this.eventsService.wasRecentlyMutatedLocally(inviteId))
+    ) {
+      const nome = youthId ? this.getYouthName(youthId) : 'Jovem';
+      this.toastService.success(`${nome} confirmou presença`);
+    }
   }
 
   askDeleteEvent(ev: AgendaEvent) {
@@ -1935,14 +2185,15 @@ export class EventosComponent {
     }
     try {
       const added = await this.eventsService.inviteYouths(eventId, ids);
+      await this.atualizarLista(eventId, { silent: true });
       if (added === 0) {
         this.toastService.info('Todos os jovens ativos já estão na lista.');
       } else {
         this.toastService.success(`${added} jovem(ns) convidado(s)!`);
       }
     } catch (e: unknown) {
-      const err = e as { message?: string };
-      this.toastService.error(err.message || 'Erro ao convidar jovens.');
+      const msg = translateSupabaseError(e, 'Erro ao convidar jovens.');
+      this.toastService.error(msg);
     }
   }
 
@@ -1979,11 +2230,12 @@ export class EventosComponent {
     this.savingInvites.set(true);
     try {
       const count = await this.eventsService.inviteYouths(evId, ids);
+      await this.atualizarLista(evId, { silent: true });
       this.showInvitePicker.set(false);
       this.toastService.success(`${count} convidado(s) adicionado(s)!`);
     } catch (e: unknown) {
-      const err = e as { message?: string };
-      this.toastService.error(err.message || 'Erro ao adicionar convidados.');
+      const msg = translateSupabaseError(e, 'Erro ao adicionar convidados.');
+      this.toastService.error(msg);
     } finally {
       this.savingInvites.set(false);
     }
@@ -1991,14 +2243,20 @@ export class EventosComponent {
 
   async setRsvp(inv: EventInvite, status: InviteRsvpStatus) {
     if (!this.canEdit()) return;
+    this.updatingInviteId.set(inv.id);
+    this.invitesError.set(null);
     try {
-      await this.eventsService.updateInvite(inv.id, { rsvp_status: status });
+      await this.eventsService.updateInvite(inv.id, { rsvp: status });
+      await this.atualizarLista(inv.event_id, { silent: true });
       if (status === 'confirmado') {
         this.confetti.burst(0.5, 0.35);
       }
     } catch (e: unknown) {
-      const err = e as { message?: string };
-      this.toastService.error(err.message || 'Erro ao atualizar confirmação.');
+      const msg = translateSupabaseError(e, 'Erro ao atualizar confirmação no Supabase.');
+      this.invitesError.set(msg);
+      this.toastService.error(msg);
+    } finally {
+      this.updatingInviteId.set(null);
     }
   }
 
@@ -2006,9 +2264,10 @@ export class EventosComponent {
     if (!this.canEdit()) return;
     try {
       await this.eventsService.updateInvite(inv.id, { authorization_ok: !inv.authorization_ok });
+      await this.atualizarLista(inv.event_id, { silent: true });
     } catch (e: unknown) {
-      const err = e as { message?: string };
-      this.toastService.error(err.message || 'Erro ao atualizar autorização.');
+      const msg = translateSupabaseError(e, 'Erro ao atualizar autorização.');
+      this.toastService.error(msg);
     }
   }
 
@@ -2021,26 +2280,34 @@ export class EventosComponent {
   async savePersonalNote() {
     const target = this.editingNoteTarget();
     if (!target || !this.canEdit()) return;
+    const evId = this.selectedEventId();
     try {
       await this.eventsService.updateInvite(target.inviteId, {
         note: this.personalNoteControl.value.trim()
       });
+      if (evId) {
+        await this.atualizarLista(evId, { silent: true });
+      }
       this.editingNoteTarget.set(null);
       this.toastService.success('Recado pessoal salvo!');
     } catch (e: unknown) {
-      const err = e as { message?: string };
-      this.toastService.error(err.message || 'Erro ao salvar recado.');
+      const msg = translateSupabaseError(e, 'Erro ao salvar recado.');
+      this.toastService.error(msg);
     }
   }
 
   async removeInvite(inviteId: string) {
     if (!this.canEdit()) return;
+    const evId = this.selectedEventId();
     try {
       await this.eventsService.removeInvite(inviteId);
+      if (evId) {
+        await this.atualizarLista(evId, { silent: true });
+      }
       this.toastService.success('Convidado removido.');
     } catch (e: unknown) {
-      const err = e as { message?: string };
-      this.toastService.error(err.message || 'Erro ao remover convidado.');
+      const msg = translateSupabaseError(e, 'Erro ao remover convidado.');
+      this.toastService.error(msg);
     }
   }
 
@@ -2171,9 +2438,9 @@ export class EventosComponent {
   // --- Export & Share ---
   async shareEventListWhatsApp(ev: AgendaEvent) {
     const rows = this.currentEventGuestRows();
-    const confirmed = rows.filter(r => r.invite.rsvp_status === 'confirmado');
-    const maybe = rows.filter(r => r.invite.rsvp_status === 'talvez');
-    const pending = rows.filter(r => r.invite.rsvp_status === 'convidado');
+    const confirmed = rows.filter(r => r.invite.rsvp === 'confirmado');
+    const maybe = rows.filter(r => r.invite.rsvp === 'talvez');
+    const pending = rows.filter(r => r.invite.rsvp === 'convidado');
 
     const lines: string[] = [
       `📅 *${ev.title}* (${ev.event_type})`,

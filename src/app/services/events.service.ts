@@ -52,13 +52,13 @@ export interface EventInvite {
   org_id: string;
   event_id: string;
   youth_id: string;
-  rsvp_status: InviteRsvpStatus;
+  rsvp: InviteRsvpStatus;
   authorization_ok: boolean;
   note: string;
   message_sent_at: string | null;
   token?: string | null;
-  rsvp_message?: string | null;
-  responded_at?: string | null;
+  rsvp_msg: string | null;
+  rsvp_at: string | null;
   created_at?: string;
 }
 
@@ -214,10 +214,13 @@ export class EventsService implements OnDestroy {
   private realtimeOrgId: string | null = null;
   private localInviteMutations = new Map<string, number>();
 
+  private activeDetailEventId = signal<string | null>(null);
+
   events = signal<AgendaEvent[]>([]);
   invites = signal<EventInvite[]>([]);
   templates = signal<MessageTemplate[]>([]);
   loading = signal<boolean>(false);
+  invitesError = signal<string | null>(null);
 
   // Navigation intent (e.g., open a specific event's reminder queue from Home)
   requestedEventAction = signal<{
@@ -264,6 +267,19 @@ export class EventsService implements OnDestroy {
     this.requestedEventAction.set(null);
   }
 
+  setActiveDetailEventId(eventId: string | null) {
+    this.activeDetailEventId.set(eventId);
+  }
+
+  markLocalInviteMutation(inviteId: string) {
+    this.localInviteMutations.set(inviteId, Date.now());
+  }
+
+  wasRecentlyMutatedLocally(inviteId: string): boolean {
+    const ts = this.localInviteMutations.get(inviteId);
+    return ts !== undefined && Date.now() - ts < 3500;
+  }
+
   private getOrgId(): string {
     return this.supabaseService.currentOrg()?.id || '';
   }
@@ -276,7 +292,7 @@ export class EventsService implements OnDestroy {
     if (typeof localStorage === 'undefined' || !orgId) return;
     try {
       localStorage.setItem(this.cacheKey('events', orgId), JSON.stringify(this.events()));
-      localStorage.setItem(this.cacheKey('invites', orgId), JSON.stringify(this.invites()));
+      localStorage.removeItem(this.cacheKey('invites', orgId));
       localStorage.setItem(this.cacheKey('templates', orgId), JSON.stringify(this.templates()));
     } catch {
       // Ignore storage quota errors
@@ -287,10 +303,9 @@ export class EventsService implements OnDestroy {
     if (typeof localStorage === 'undefined' || !orgId) return;
     try {
       const ev = localStorage.getItem(this.cacheKey('events', orgId));
-      const inv = localStorage.getItem(this.cacheKey('invites', orgId));
+      localStorage.removeItem(this.cacheKey('invites', orgId));
       const tpl = localStorage.getItem(this.cacheKey('templates', orgId));
       if (ev) this.events.set(JSON.parse(ev) as AgendaEvent[]);
-      if (inv) this.invites.set(JSON.parse(inv) as EventInvite[]);
       if (tpl) this.templates.set(JSON.parse(tpl) as MessageTemplate[]);
     } catch {
       // Ignore parse errors
@@ -457,13 +472,14 @@ export class EventsService implements OnDestroy {
     };
   }
 
-  private mapInviteRow(r: Record<string, unknown>, prev?: EventInvite): EventInvite {
+  mapInviteRow(r: Record<string, unknown>, prev?: EventInvite): EventInvite {
     const rawToken = r['token'] ?? r['rsvp_token'] ?? r['confirm_token'];
     const token = rawToken !== undefined && rawToken !== null && String(rawToken).trim() !== ''
       ? String(rawToken).trim()
       : (prev?.token ?? null);
 
     const rawMsg =
+      r['rsvp_msg'] ??
       r['rsvp_message'] ??
       r['response_message'] ??
       r['reply_message'] ??
@@ -471,34 +487,41 @@ export class EventsService implements OnDestroy {
       r['message'] ??
       r['msg'];
     const hasMsg =
+      'rsvp_msg' in r ||
       'rsvp_message' in r ||
       'response_message' in r ||
       'reply_message' in r ||
       'youth_message' in r ||
       'message' in r ||
       'msg' in r;
-    const rsvpMessage = hasMsg
+    const rsvpMsg = hasMsg
       ? (rawMsg !== null && rawMsg !== undefined && String(rawMsg).trim() !== '' ? String(rawMsg).trim() : null)
-      : (prev?.rsvp_message ?? null);
+      : (prev?.rsvp_msg ?? null);
 
-    const rawRespondedAt = r['responded_at'] ?? r['answered_at'] ?? r['rsvp_updated_at'];
-    const hasRespondedAt = 'responded_at' in r || 'answered_at' in r || 'rsvp_updated_at' in r;
-    const respondedAt = hasRespondedAt
-      ? (rawRespondedAt ? String(rawRespondedAt) : null)
-      : (prev?.responded_at ?? null);
+    const rawRsvpAt = r['rsvp_at'] ?? r['responded_at'] ?? r['answered_at'] ?? r['rsvp_updated_at'];
+    const hasRsvpAt =
+      'rsvp_at' in r ||
+      'responded_at' in r ||
+      'answered_at' in r ||
+      'rsvp_updated_at' in r;
+    const rsvpAt = hasRsvpAt
+      ? (rawRsvpAt ? String(rawRsvpAt) : null)
+      : (prev?.rsvp_at ?? null);
+
+    const rawRsvp = r['rsvp'] ?? r['rsvp_status'] ?? r['status'];
 
     return {
       id: String(r['id']),
       org_id: String(r['org_id'] || prev?.org_id || ''),
       event_id: String(r['event_id'] ?? prev?.event_id ?? ''),
       youth_id: String(r['youth_id'] ?? prev?.youth_id ?? ''),
-      rsvp_status: this.normalizeRsvpStatus(r['rsvp_status'] ?? r['status'] ?? prev?.rsvp_status),
+      rsvp: this.normalizeRsvpStatus(rawRsvp),
       authorization_ok: Boolean(r['authorization_ok'] ?? r['auth_ok'] ?? prev?.authorization_ok ?? false),
       note: String(r['note'] ?? r['personal_note'] ?? r['recado'] ?? prev?.note ?? ''),
       message_sent_at: (r['message_sent_at'] ?? r['sent_at']) ? String(r['message_sent_at'] ?? r['sent_at']) : (prev?.message_sent_at ?? null),
       token,
-      rsvp_message: rsvpMessage,
-      responded_at: respondedAt,
+      rsvp_msg: rsvpMsg,
+      rsvp_at: rsvpAt,
       created_at: r['created_at'] ? String(r['created_at']) : prev?.created_at
     };
   }
@@ -539,13 +562,15 @@ export class EventsService implements OnDestroy {
         this.events.set(rows.map(r => this.mapEventRow(r, prevMap.get(String(r['id'])))));
       }
 
-      if (!invRes.error && invRes.data) {
+      if (invRes.error) {
+        this.invitesError.set(translateSupabaseError(invRes.error, 'Erro ao carregar convidados no Supabase.'));
+      } else if (invRes.data) {
+        this.invitesError.set(null);
         const rows = invRes.data as Record<string, unknown>[];
         if (rows.length > 0) {
           this.tableColumns.set('event_invites', new Set([...(this.tableColumns.get('event_invites') || []), ...Object.keys(rows[0])]));
         }
-        const prevMap = new Map(this.invites().map(i => [i.id, i]));
-        this.invites.set(rows.map(r => this.mapInviteRow(r, prevMap.get(String(r['id'])))));
+        this.invites.set(rows.map(r => this.mapInviteRow(r)));
       }
 
       if (!tplRes.error && tplRes.data) {
@@ -559,11 +584,49 @@ export class EventsService implements OnDestroy {
 
       this.saveLocalCache(orgId);
       this.subscribeToInvitesRealtime(client, orgId);
-    } catch {
-      // Keep local cache on transient errors
+    } catch (err: unknown) {
+      this.invitesError.set(translateSupabaseError(err, 'Erro ao conectar com o Supabase.'));
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async fetchInvitesForEvent(eventId: string): Promise<EventInvite[]> {
+    const orgId = this.getOrgId();
+    const client = this.supabaseService.getClient();
+    if (!client) {
+      if (orgId === 'demo' || eventId.startsWith('ag_')) {
+        return this.invites().filter(i => i.event_id === eventId);
+      }
+      throw new Error('Conexão com o Supabase indisponível.');
+    }
+
+    const { data, error } = await client
+      .from('event_invites')
+      .select('*')
+      .eq('event_id', eventId);
+
+    if (error) {
+      const msg = translateSupabaseError(error, 'Erro ao carregar convidados no Supabase.');
+      this.invitesError.set(msg);
+      throw new Error(msg);
+    }
+
+    this.invitesError.set(null);
+    const rows = (data || []) as Record<string, unknown>[];
+    if (rows.length > 0) {
+      this.tableColumns.set(
+        'event_invites',
+        new Set([...(this.tableColumns.get('event_invites') || []), ...Object.keys(rows[0])])
+      );
+    }
+
+    const fresh = rows.map(r => this.mapInviteRow(r));
+    this.invites.update(list => [
+      ...list.filter(i => i.event_id !== eventId),
+      ...fresh
+    ]);
+    return fresh;
   }
 
   private teardownRealtime() {
@@ -620,7 +683,6 @@ export class EventsService implements OnDestroy {
       const deletedId = payload.old?.['id'] ? String(payload.old['id']) : '';
       if (!deletedId) return;
       this.invites.update(list => list.filter(i => i.id !== deletedId));
-      this.saveLocalCache(orgId);
       return;
     }
 
@@ -628,7 +690,7 @@ export class EventsService implements OnDestroy {
     if (!row || !row['id']) return;
     const id = String(row['id']);
     const prev = this.invites().find(i => i.id === id);
-    const mapped = this.mapInviteRow(row, prev);
+    const mapped = this.mapInviteRow(row);
 
     this.invites.update(list => {
       const exists = list.some(i => i.id === id);
@@ -637,14 +699,15 @@ export class EventsService implements OnDestroy {
       }
       return [...list, mapped];
     });
-    this.saveLocalCache(orgId);
 
-    const localTs = this.localInviteMutations.get(id);
-    const isLocalMutation = localTs !== undefined && Date.now() - localTs < 3500;
-    if (isLocalMutation) return;
+    if (this.activeDetailEventId() === mapped.event_id) {
+      return;
+    }
 
-    const prevStatus = prev?.rsvp_status;
-    if (mapped.rsvp_status === 'confirmado' && prevStatus !== 'confirmado') {
+    if (this.wasRecentlyMutatedLocally(id)) return;
+
+    const prevRsvp = prev?.rsvp;
+    if (mapped.rsvp === 'confirmado' && prevRsvp !== 'confirmado') {
       const youth = this.liderService.youths().find(y => y.id === mapped.youth_id);
       const nome = youth?.name?.trim() || 'Jovem';
       this.toastService.success(`${nome} confirmou presença`);
@@ -1055,13 +1118,13 @@ export class EventsService implements OnDestroy {
         org_id: orgId,
         event_id: eventId,
         youth_id: youthId,
-        rsvp_status: 'convidado',
+        rsvp: 'convidado',
         authorization_ok: false,
         note: '',
         message_sent_at: null,
         token: localToken,
-        rsvp_message: null,
-        responded_at: null
+        rsvp_msg: null,
+        rsvp_at: null
       };
 
       if (client && orgId !== 'demo' && !eventId.startsWith('ag_') && !youthId.startsWith('y_')) {
@@ -1073,7 +1136,7 @@ export class EventsService implements OnDestroy {
             event_id: eventId,
             youth_id: youthId
           };
-          const cRsvp = this.resolveCol('event_invites', ['rsvp_status', 'status']);
+          const cRsvp = this.resolveCol('event_invites', ['rsvp', 'rsvp_status', 'status']);
           const cAuth = this.resolveCol('event_invites', ['authorization_ok', 'auth_ok']);
           const cNote = this.resolveCol('event_invites', ['note', 'personal_note', 'recado']);
           if (cRsvp) payload[cRsvp] = 'convidado';
@@ -1084,7 +1147,7 @@ export class EventsService implements OnDestroy {
           if (!error && data) {
             const row = data as Record<string, unknown>;
             this.tableColumns.set('event_invites', new Set([...(this.tableColumns.get('event_invites') || []), ...Object.keys(row)]));
-            const mapped = this.mapInviteRow(row, { ...localInvite, token: null });
+            const mapped = this.mapInviteRow(row);
             if (!mapped.token) {
               const tokenCol = this.resolveCol('event_invites', ['token', 'rsvp_token', 'confirm_token']);
               if (tokenCol) {
@@ -1096,7 +1159,7 @@ export class EventsService implements OnDestroy {
                   .select()
                   .single();
                 if (!tokErr && tokData) {
-                  added.push(this.mapInviteRow(tokData as Record<string, unknown>, mapped));
+                  added.push(this.mapInviteRow(tokData as Record<string, unknown>));
                   saved = true;
                   break;
                 }
@@ -1127,7 +1190,6 @@ export class EventsService implements OnDestroy {
 
     if (added.length > 0) {
       this.invites.update(list => [...list, ...added]);
-      this.saveLocalCache(orgId);
       await this.syncFinancialChargesForEvent(eventId);
     }
 
@@ -1136,37 +1198,36 @@ export class EventsService implements OnDestroy {
 
   async updateInvite(
     inviteId: string,
-    patch: Partial<Pick<EventInvite, 'rsvp_status' | 'authorization_ok' | 'note' | 'message_sent_at' | 'rsvp_message' | 'responded_at'>>
+    patch: Partial<Pick<EventInvite, 'rsvp' | 'authorization_ok' | 'note' | 'message_sent_at' | 'rsvp_msg' | 'rsvp_at'>>
   ) {
     if (!this.canEdit()) throw new Error('Visualizadores não podem alterar convites.');
     const orgId = this.getOrgId();
     const existing = this.invites().find(i => i.id === inviteId);
     if (!existing) return;
 
-    const effectiveRespondedAt = patch.responded_at !== undefined
-      ? patch.responded_at
-      : (patch.rsvp_status !== undefined && patch.rsvp_status !== 'convidado'
+    const effectiveRsvpAt = patch.rsvp_at !== undefined
+      ? patch.rsvp_at
+      : (patch.rsvp !== undefined && patch.rsvp !== 'convidado'
           ? new Date().toISOString()
-          : (patch.rsvp_status === 'convidado' ? null : existing.responded_at));
+          : (patch.rsvp === 'convidado' ? null : existing.rsvp_at));
 
     const mergedPatch = {
       ...patch,
-      ...(patch.rsvp_status !== undefined ? { responded_at: effectiveRespondedAt } : {})
+      ...(patch.rsvp !== undefined ? { rsvp_at: effectiveRsvpAt } : {})
     };
 
-    this.localInviteMutations.set(inviteId, Date.now());
-    const updated: EventInvite = { ...existing, ...mergedPatch };
-    this.invites.update(list => list.map(i => (i.id === inviteId ? updated : i)));
-    this.saveLocalCache(orgId);
+    this.markLocalInviteMutation(inviteId);
 
     const client = this.supabaseService.getClient();
     if (client && !inviteId.startsWith('inv_') && orgId) {
       await this.discoverSchema(client);
+      let updatedFromDb: EventInvite | null = null;
+
       for (let attempt = 0; attempt < 10; attempt++) {
         const payload: Record<string, unknown> = {};
-        if (mergedPatch.rsvp_status !== undefined) {
-          const col = this.resolveCol('event_invites', ['rsvp_status', 'status']);
-          if (col) payload[col] = mergedPatch.rsvp_status;
+        if (mergedPatch.rsvp !== undefined) {
+          const col = this.resolveCol('event_invites', ['rsvp', 'rsvp_status', 'status']);
+          if (col) payload[col] = mergedPatch.rsvp;
         }
         if (mergedPatch.authorization_ok !== undefined) {
           const col = this.resolveCol('event_invites', ['authorization_ok', 'auth_ok']);
@@ -1180,34 +1241,55 @@ export class EventsService implements OnDestroy {
           const col = this.resolveCol('event_invites', ['message_sent_at', 'sent_at']);
           if (col) payload[col] = mergedPatch.message_sent_at;
         }
-        if ('rsvp_message' in mergedPatch) {
-          const col = this.resolveCol('event_invites', ['rsvp_message', 'response_message', 'reply_message', 'youth_message', 'message']);
-          if (col) payload[col] = mergedPatch.rsvp_message;
+        if ('rsvp_msg' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['rsvp_msg', 'rsvp_message', 'response_message', 'reply_message', 'youth_message', 'message']);
+          if (col) payload[col] = mergedPatch.rsvp_msg;
         }
-        if ('responded_at' in mergedPatch) {
-          const col = this.resolveCol('event_invites', ['responded_at', 'answered_at', 'rsvp_updated_at']);
-          if (col) payload[col] = mergedPatch.responded_at;
+        if ('rsvp_at' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['rsvp_at', 'responded_at', 'answered_at', 'rsvp_updated_at']);
+          if (col) payload[col] = mergedPatch.rsvp_at;
         }
 
         if (Object.keys(payload).length === 0) break;
 
-        const { error } = await client
+        const { data, error } = await client
           .from('event_invites')
           .update(payload)
           .eq('id', inviteId)
-          .eq('org_id', orgId);
+          .eq('org_id', orgId)
+          .select()
+          .single();
 
-        if (!error) break;
-        const missingCol = this.extractMissingColumn(error.message);
-        if (missingCol) {
-          this.markUnsupported('event_invites', missingCol);
-          continue;
+        if (!error && data) {
+          const row = data as Record<string, unknown>;
+          this.tableColumns.set(
+            'event_invites',
+            new Set([...(this.tableColumns.get('event_invites') || []), ...Object.keys(row)])
+          );
+          updatedFromDb = this.mapInviteRow(row);
+          break;
         }
-        this.invites.update(list => list.map(i => (i.id === inviteId ? existing : i)));
-        this.saveLocalCache(orgId);
-        throw new Error(translateSupabaseError(error, 'Erro ao atualizar convite.'));
+
+        if (error) {
+          const missingCol = this.extractMissingColumn(error.message);
+          if (missingCol) {
+            this.markUnsupported('event_invites', missingCol);
+            continue;
+          }
+          throw new Error(translateSupabaseError(error, 'Erro ao atualizar convite no Supabase.'));
+        }
       }
+
+      if (updatedFromDb) {
+        this.invites.update(list => list.map(i => (i.id === inviteId ? updatedFromDb! : i)));
+        return;
+      }
+      await this.fetchInvitesForEvent(existing.event_id);
+      return;
     }
+
+    const updated: EventInvite = { ...existing, ...mergedPatch };
+    this.invites.update(list => list.map(i => (i.id === inviteId ? updated : i)));
   }
 
   async removeInvite(inviteId: string) {
@@ -1594,20 +1676,24 @@ export class EventsService implements OnDestroy {
 
     const rawAnswer =
       row['answer'] ??
+      row['rsvp'] ??
       row['rsvp_status'] ??
       row['resposta'] ??
+      invObj?.['rsvp'] ??
       invObj?.['rsvp_status'] ??
       'convidado';
     const rawMsg =
+      row['rsvp_msg'] ??
       row['rsvp_message'] ??
       row['msg'] ??
       row['message'] ??
       row['recado'] ??
       row['response_message'] ??
+      invObj?.['rsvp_msg'] ??
       invObj?.['rsvp_message'] ??
       '';
     const rawRespondedAt =
-      row['responded_at'] ?? row['answered_at'] ?? invObj?.['responded_at'] ?? null;
+      row['rsvp_at'] ?? row['responded_at'] ?? row['answered_at'] ?? invObj?.['rsvp_at'] ?? invObj?.['responded_at'] ?? null;
 
     return {
       ok: true,
@@ -1756,10 +1842,10 @@ export class EventsService implements OnDestroy {
   getEventStats(event: AgendaEvent): EventStats {
     const eventInvites = this.getInvitesForEvent(event.id);
     const totalInvited = eventInvites.length;
-    const confirmedCount = eventInvites.filter(i => i.rsvp_status === 'confirmado').length;
-    const maybeCount = eventInvites.filter(i => i.rsvp_status === 'talvez').length;
-    const declinedCount = eventInvites.filter(i => i.rsvp_status === 'nao_vai').length;
-    const pendingResponseCount = eventInvites.filter(i => i.rsvp_status === 'convidado').length;
+    const confirmedCount = eventInvites.filter(i => i.rsvp === 'confirmado').length;
+    const maybeCount = eventInvites.filter(i => i.rsvp === 'talvez').length;
+    const declinedCount = eventInvites.filter(i => i.rsvp === 'nao_vai').length;
+    const pendingResponseCount = eventInvites.filter(i => i.rsvp === 'convidado').length;
 
     let paidCount = 0;
     let partialCount = 0;
@@ -1767,10 +1853,10 @@ export class EventsService implements OnDestroy {
     let missingAuthCount = 0;
 
     for (const inv of eventInvites) {
-      if (event.requires_authorization && !inv.authorization_ok && inv.rsvp_status !== 'nao_vai') {
+      if (event.requires_authorization && !inv.authorization_ok && inv.rsvp !== 'nao_vai') {
         missingAuthCount += 1;
       }
-      if (event.price_per_person > 0 && inv.rsvp_status !== 'nao_vai') {
+      if (event.price_per_person > 0 && inv.rsvp !== 'nao_vai') {
         const pay = this.getYouthPaymentInfo(event, inv.youth_id);
         if (pay.status === 'pago') paidCount += 1;
         else if (pay.status === 'parcial') {

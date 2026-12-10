@@ -878,7 +878,7 @@ export class AttendanceComponent {
       const youth = allYouthMap.get(youthId);
       if (!youth) continue;
       const invite = inviteByYouth.get(youthId) || null;
-      const rsvpStatus: InviteRsvpStatus | 'extra' = invite ? invite.rsvp_status : 'extra';
+      const rsvpStatus: InviteRsvpStatus | 'extra' = invite ? invite.rsvp : 'extra';
       rows.push({
         youth,
         invite,
