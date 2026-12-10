@@ -14,6 +14,7 @@ import { AlertsComponent } from './components/alerts/alerts';
 import { UiIcon } from './ui/ui-icon';
 import { UiToast } from './ui/ui-toast';
 import { UiSkeleton } from './ui/ui-skeleton';
+import { UiLogo } from './ui/ui-logo';
 
 export type AppTab = 'inicio' | 'jovens' | 'chamada' | 'financeiro' | 'pedidos' | 'alertas' | 'mais';
 
@@ -32,7 +33,8 @@ export type AppTab = 'inicio' | 'jovens' | 'chamada' | 'financeiro' | 'pedidos' 
     MoreComponent,
     UiIcon,
     UiToast,
-    UiSkeleton
+    UiSkeleton,
+    UiLogo
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',

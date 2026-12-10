@@ -1186,7 +1186,7 @@ export class EventsService {
     const lines: string[] = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Lider Jovem//Eventos e Saidas//PT-BR',
+      'PRODID:-//CuidaJovem//Eventos e Saidas//PT-BR',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -1229,7 +1229,7 @@ export class EventsService {
 
       lines.push(
         'BEGIN:VEVENT',
-        `UID:event-${ev.id}@liderjovem.app`,
+        `UID:event-${ev.id}@cuidajovem.app`,
         `DTSTAMP:${stamp}`,
         dtStartLine,
         dtEndLine,

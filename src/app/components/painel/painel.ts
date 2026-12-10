@@ -220,7 +220,7 @@ export class PainelComponent {
   async shareReport() {
     const tCounts = this.thermometerCounts();
     const fin = this.finSummary();
-    const msg = `📊 *Relatório Gerencial - Líder Jovem*\n\n🌡️ *Termômetro:* ${tCounts.verde} Ativos | ${tCounts.amarelo} Alerta | ${tCounts.vermelho} Risco\n\n💰 *Caixa:* Entradas R$ ${fin.totalEntradas.toFixed(2)} | Saídas R$ ${fin.totalSaidas.toFixed(2)} | Saldo R$ ${fin.saldoGeral.toFixed(2)}\n\nDeus abençoe nosso grupo! 🙌`;
+    const msg = `📊 *Relatório Gerencial - CuidaJovem*\n\n🌡️ *Termômetro:* ${tCounts.verde} Ativos | ${tCounts.amarelo} Alerta | ${tCounts.vermelho} Risco\n\n💰 *Caixa:* Entradas R$ ${fin.totalEntradas.toFixed(2)} | Saídas R$ ${fin.totalSaidas.toFixed(2)} | Saldo R$ ${fin.saldoGeral.toFixed(2)}\n\nDeus abençoe nosso grupo! 🙌`;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(msg);

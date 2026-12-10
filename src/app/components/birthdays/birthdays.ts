@@ -880,7 +880,7 @@ export class BirthdaysComponent {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'aniversariantes-lider-jovem.ics';
+    link.download = 'aniversariantes-cuidajovem.ics';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -925,7 +925,7 @@ export class BirthdaysComponent {
     this.roundRectPath(ctx, 48, 48, 984, 1254, 40);
     ctx.stroke();
 
-    const orgName = this.supabaseService.currentOrg()?.name || 'Líder Jovem';
+    const orgName = this.supabaseService.currentOrg()?.name || 'CuidaJovem';
     ctx.fillStyle = '#E8B84A';
     ctx.font = 'bold 28px sans-serif';
     ctx.textAlign = 'center';
@@ -991,7 +991,7 @@ export class BirthdaysComponent {
     ctx.fillStyle = '#64748B';
     ctx.font = '24px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Celebrando a vida juntos · Líder Jovem', 540, 1265);
+    ctx.fillText('Celebrando a vida juntos · CuidaJovem', 540, 1265);
 
     return canvas.toDataURL('image/png');
   }

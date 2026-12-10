@@ -230,10 +230,27 @@ input[type="date"].lj-field-input + .lj-field-label {
   background-size: 200% 100%;
 }
 
+/* Gentle CuidaJovem splash pulse */
+@keyframes cjLogoPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+}
+
+.cj-logo-pulse {
+  animation: cjLogoPulse 2.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lj-screen-enter,
   .lj-sheet-enter,
-  .lj-shimmer {
+  .lj-shimmer,
+  .cj-logo-pulse {
     animation: none !important;
   }
   * {

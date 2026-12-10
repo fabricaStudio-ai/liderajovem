@@ -1936,7 +1936,7 @@ export class EventosComponent {
     const list = this.eventsService.upcomingEvents();
     if (list.length === 0) return;
     const content = this.eventsService.generateIcsForEvents(list);
-    this.downloadIcsFile(content, 'eventos-lider-jovem.ics');
+    this.downloadIcsFile(content, 'eventos-cuidajovem.ics');
     this.toastService.success('Calendário de eventos exportado (.ics)!');
   }
 

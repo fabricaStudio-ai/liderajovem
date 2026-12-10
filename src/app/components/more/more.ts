@@ -12,6 +12,7 @@ import { EventosComponent } from '../eventos/eventos';
 import { UiIcon, UiIconName } from '../../ui/ui-icon';
 import { UiAvatar } from '../../ui/ui-avatar';
 import { UiButton } from '../../ui/ui-button';
+import { UiLogo } from '../../ui/ui-logo';
 
 export type MoreSubTab = 'eventos' | 'diretoria' | 'dinamicas' | 'aniversariantes' | 'painel' | 'ajustes' | 'equipe' | 'conta';
 
@@ -35,7 +36,8 @@ interface MoreNavItem {
     EventosComponent,
     UiIcon,
     UiAvatar,
-    UiButton
+    UiButton,
+    UiLogo
   ],
   template: `
     <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-6">
@@ -269,6 +271,14 @@ interface MoreNavItem {
               </app-ui-button>
             </div>
           }
+
+          <!-- Sobre o CuidaJovem -->
+          <div class="lj-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <app-ui-logo variant="full" [size]="34" textSize="md" badge="soft" />
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Cuidar de quem cuida: gestão de jovens, frequência, finanças e eventos.
+            </p>
+          </div>
         </div>
       }
 

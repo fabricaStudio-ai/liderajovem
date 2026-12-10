@@ -8,6 +8,7 @@ import { ToastService } from '../../services/toast.service';
 import { UiIcon } from '../../ui/ui-icon';
 import { UiAvatar, AvatarTone } from '../../ui/ui-avatar';
 import { UiCard } from '../../ui/ui-card';
+import { UiLogo } from '../../ui/ui-logo';
 import { CareStatusBadge } from '../../ui/care-status-badge';
 import { CareStatusSheet } from '../care/care-status-sheet';
 import { RegisterContactSheet } from '../care/register-contact-sheet';
@@ -20,6 +21,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
     UiIcon,
     UiAvatar,
     UiCard,
+    UiLogo,
     CareStatusBadge,
     CareStatusSheet,
     RegisterContactSheet
@@ -34,11 +36,11 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
 
         <div class="relative z-10 flex items-start justify-between gap-3">
           <div class="flex items-center gap-3.5 min-w-0">
-            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center font-display font-extrabold text-lg sm:text-xl tracking-tight shrink-0 shadow-sm">
-              LJ
-            </div>
+            <app-ui-logo variant="icon" [size]="34" badge="aurora" />
             <div class="min-w-0">
-              <div class="flex items-center gap-2 text-xs font-semibold text-white/80">
+              <div class="flex items-center gap-2 text-xs font-semibold text-white/85">
+                <span class="font-display"><span class="font-normal">Cuida</span><span class="font-extrabold">Jovem</span></span>
+                <span class="opacity-60">·</span>
                 <span class="truncate">{{ orgName() }}</span>
                 @if (todayBirthdays().length > 0) {
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8B84A] text-[#0A0F1E] text-[10px] font-bold shrink-0">
@@ -890,7 +892,7 @@ export class Home {
   nextEvent = this.eventsService.nextUpcomingEvent;
 
   leaderName = computed(() => this.supabaseService.getLeaderDisplayName().split(' ')[0]);
-  orgName = computed(() => this.supabaseService.currentOrg()?.name || 'Líder Jovem');
+  orgName = computed(() => this.supabaseService.currentOrg()?.name || 'CuidaJovem');
 
   activeGroupsCount = computed(() => {
     const groups = new Set(this.liderService.activeYouths().map(y => y.cellGroup).filter(Boolean));

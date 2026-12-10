@@ -539,7 +539,7 @@ export class BirthdaysService {
     const lines: string[] = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Lider Jovem//Aniversariantes//PT-BR',
+      'PRODID:-//CuidaJovem//Aniversariantes//PT-BR',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH'
     ];
@@ -555,7 +555,7 @@ export class BirthdaysService {
 
       lines.push(
         'BEGIN:VEVENT',
-        `UID:${p.personType}-${p.personId}@liderjovem.app`,
+        `UID:${p.personType}-${p.personId}@cuidajovem.app`,
         `DTSTAMP:${stamp}`,
         `DTSTART;VALUE=DATE:${startDate}`,
         `DTEND;VALUE=DATE:${endDate}`,

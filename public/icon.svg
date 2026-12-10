@@ -1,0 +1,41 @@
+<svg width="512" height="512" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cjFavHeart" x1="10" y1="10" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6D5DFB" />
+      <stop offset="55%" stop-color="#5372FA" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <linearGradient id="cjFavEmbrace" x1="20" y1="26" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="cjFavFlame" x1="32" y1="16" x2="32" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="48%" stop-color="#E8B84A" />
+      <stop offset="100%" stop-color="#D99B26" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M32 56.5C32 56.5 7 41.8 7 23.6C7 14.2 14.5 8.5 22.8 8.5C27.9 8.5 31.2 11.4 32 14.3C32.8 11.4 36.1 8.5 41.2 8.5C49.5 8.5 57 14.2 57 23.6C57 41.8 32 56.5 32 56.5Z"
+    fill="url(#cjFavHeart)"
+  />
+  <path
+    d="M41.2 8.5C49.5 8.5 57 14.2 57 23.6C57 41.8 32 56.5 32 56.5C32 56.5 45.2 44.6 47.4 28.4C48.7 19.2 44.2 13.6 38.4 11.4C39.2 9.8 40.1 8.5 41.2 8.5Z"
+    fill="url(#cjFavEmbrace)"
+  />
+  <path
+    d="M17.2 28.2C18.1 37.8 24.8 44.9 32 48.8C39.2 44.9 45.9 37.8 46.8 28.2"
+    stroke="rgba(255,255,255,0.28)"
+    stroke-width="2.2"
+    stroke-linecap="round"
+  />
+  <path
+    d="M32.6 17.5C32.6 17.5 41.4 25.8 41.4 33.8C41.4 39.4 37.2 43.6 32 43.6C26.8 43.6 22.6 39.4 22.6 33.8C22.6 29.6 25 26 27.3 23.5C27.1 25.8 28.3 27.3 29.7 27.3C29.3 23.5 31.3 19.9 32.6 17.5Z"
+    fill="url(#cjFavFlame)"
+  />
+  <path
+    d="M32.1 28.2C32.1 28.2 35.9 32.1 35.9 35.5C35.9 38.1 34.2 40 32 40C29.8 40 28.1 38.1 28.1 35.5C28.1 32.6 30.5 30 32.1 28.2Z"
+    fill="#FFFBEB"
+    fill-opacity="0.92"
+  />
+</svg>
