@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { createClient, SupabaseClient, User, Subscription } from '@supabase/supabase-js';
+import { environment } from '../../environments/environment';
 
 export type UserRole = 'admin' | 'leader' | 'viewer';
 
@@ -71,6 +72,11 @@ export class SupabaseService {
     const envCreds = this.getBuildEnvCredentials();
     if (envCreds.url && envCreds.anonKey) {
       this.createSupabaseClient(envCreds.url, envCreds.anonKey);
+      return;
+    }
+
+    if (typeof environment !== 'undefined' && environment.supabaseUrl && environment.supabaseAnonKey) {
+      this.createSupabaseClient(environment.supabaseUrl, environment.supabaseAnonKey);
       return;
     }
 
