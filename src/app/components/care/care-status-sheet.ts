@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { CareStatus, LiderJovemService, StatusMode, Youth } from '../../services/lider-jovem.service';
@@ -208,26 +208,28 @@ export class CareStatusSheet {
   constructor() {
     effect(() => {
       const y = this.youth();
-      const summary = this.liderService.youthCareSummaries()[y.id];
       const requested = this.initialStatus();
-      const currentEffective = summary?.effectiveStatus ?? 'verde';
-      const target = requested ?? currentEffective;
+      untracked(() => {
+        const summary = this.liderService.youthCareSummaries()[y.id];
+        const currentEffective = summary?.effectiveStatus ?? 'verde';
+        const target = requested ?? currentEffective;
 
-      this.selectedStatus.set(target);
+        this.selectedStatus.set(target);
 
-      const initialMode: StatusMode =
-        requested && requested !== (summary?.autoStatus ?? 'verde')
-          ? 'manual'
-          : requested
+        const initialMode: StatusMode =
+          requested && requested !== (summary?.autoStatus ?? 'verde')
             ? 'manual'
-            : (summary?.statusMode ?? 'automatico');
-      this.selectedMode.set(initialMode);
+            : requested
+              ? 'manual'
+              : (summary?.statusMode ?? 'automatico');
+        this.selectedMode.set(initialMode);
 
-      const existingReason = y.careReason || '';
-      const matchedChip = CARE_REASON_CHIPS.find(c => existingReason === c);
-      this.selectedChip.set(matchedChip || null);
-      this.reasonControl.setValue(existingReason);
-      this.errorMsg.set(null);
+        const existingReason = y.careReason || '';
+        const matchedChip = CARE_REASON_CHIPS.find(c => existingReason === c);
+        this.selectedChip.set(matchedChip || null);
+        this.reasonControl.setValue(existingReason);
+        this.errorMsg.set(null);
+      });
     });
   }
 

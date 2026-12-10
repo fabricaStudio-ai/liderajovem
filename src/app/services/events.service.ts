@@ -295,6 +295,45 @@ export class EventsService {
     this.unsupportedColumns.get(table)!.add(col);
   }
 
+  private extractMissingColumn(message?: string): string | null {
+    const msg = message || '';
+    const postgrestMatch = msg.match(/Could not find the '([^']+)' column/);
+    if (postgrestMatch?.[1]) return postgrestMatch[1];
+    const pgQuotedMatch = msg.match(/column "([^"]+)"(?: of relation "[^"]+")? does not exist/);
+    if (pgQuotedMatch?.[1]) return pgQuotedMatch[1];
+    const pgBareMatch = msg.match(/column ([a-zA-Z0-9_]+) does not exist/);
+    return pgBareMatch?.[1] || null;
+  }
+
+  private extractNullColumn(message?: string): string | null {
+    const msg = message || '';
+    const match = msg.match(/null value in column "([^"]+)"/);
+    return match?.[1] || null;
+  }
+
+  private getStatusCandidates(status: AgendaEventStatus): (string | null)[] {
+    switch (status) {
+      case 'Confirmado':
+        return ['Confirmado', 'confirmado', 'confirmed', 'ativo', null];
+      case 'Realizado':
+        return ['Realizado', 'realizado', 'concluido', 'concluído', 'finalizado', 'completed', 'done', null];
+      case 'Cancelado':
+        return ['Cancelado', 'cancelado', 'cancelled', 'canceled', null];
+      default:
+        return ['Planejado', 'planejado', 'agendado', 'Agendado', 'aberto', 'ativo', 'planned', 'scheduled', null];
+    }
+  }
+
+  private getEventTypeCandidates(eventType: AgendaEventType): (string | null)[] {
+    const lower = eventType.toLowerCase();
+    const slug = lower
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, '_');
+    const noAccent = lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return Array.from(new Set([eventType, lower, slug, noAccent, 'outro', 'evento', null]));
+  }
+
   private normalizeEventType(raw: unknown): AgendaEventType {
     const s = String(raw || '').trim().toLowerCase();
     if (s === 'retiro') return 'Retiro';
@@ -309,9 +348,11 @@ export class EventsService {
 
   private normalizeEventStatus(raw: unknown): AgendaEventStatus {
     const s = String(raw || '').trim().toLowerCase();
-    if (s === 'confirmado') return 'Confirmado';
-    if (s === 'realizado') return 'Realizado';
-    if (s === 'cancelado') return 'Cancelado';
+    if (s === 'confirmado' || s === 'confirmed') return 'Confirmado';
+    if (s === 'realizado' || s === 'concluido' || s === 'concluído' || s === 'finalizado' || s === 'completed' || s === 'done') {
+      return 'Realizado';
+    }
+    if (s === 'cancelado' || s === 'cancelled' || s === 'canceled') return 'Cancelado';
     return 'Planejado';
   }
 
@@ -436,31 +477,72 @@ export class EventsService {
     }
   }
 
-  private buildEventPayload(orgId: string | undefined, input: Partial<Omit<AgendaEvent, 'id' | 'org_id'>>): Record<string, unknown> {
+  private buildEventPayload(
+    orgId: string | undefined,
+    input: Partial<Omit<AgendaEvent, 'id' | 'org_id'>>,
+    opts?: {
+      emptyStringTextCols?: Set<string>;
+      creatorCol?: string | null;
+      statusOverride?: string | null;
+      useStatusOverride?: boolean;
+      eventTypeOverride?: string | null;
+      useEventTypeOverride?: boolean;
+    }
+  ): Record<string, unknown> {
     const p: Record<string, unknown> = {};
     if (orgId) p['org_id'] = orgId;
 
-    const setIf = (val: unknown, candidates: string[]) => {
+    const emptyText = opts?.emptyStringTextCols;
+    const setIf = (val: unknown, candidates: string[], allowEmptyStringFallback = false) => {
       if (val === undefined) return;
       const col = this.resolveCol('agenda_events', candidates);
-      if (col) p[col] = val;
+      if (!col) return;
+      if (val === null && allowEmptyStringFallback && emptyText?.has(col)) {
+        p[col] = '';
+      } else {
+        p[col] = val;
+      }
     };
 
     if (input.title !== undefined) setIf(input.title.trim(), ['title', 'name', 'titulo']);
-    if (input.event_type !== undefined) setIf(input.event_type, ['event_type', 'type', 'tipo']);
+    if (input.event_type !== undefined) {
+      if (opts?.useEventTypeOverride) {
+        if (opts.eventTypeOverride !== null && opts.eventTypeOverride !== undefined) {
+          setIf(opts.eventTypeOverride, ['event_type', 'type', 'tipo']);
+        }
+      } else {
+        setIf(input.event_type, ['event_type', 'type', 'tipo']);
+      }
+    }
     if (input.event_date !== undefined) setIf(input.event_date || null, ['event_date', 'date', 'data']);
-    if (input.start_time !== undefined) setIf(input.start_time.trim() || null, ['start_time', 'hora_inicio']);
-    if (input.end_time !== undefined) setIf(input.end_time.trim() || null, ['end_time', 'hora_fim']);
-    if (input.location !== undefined) setIf(input.location.trim() || null, ['location', 'local']);
-    if (input.meeting_point !== undefined) setIf(input.meeting_point.trim() || null, ['meeting_point', 'ponto_encontro']);
-    if (input.price_per_person !== undefined) setIf(Number(input.price_per_person) || 0, ['price_per_person', 'price', 'valor']);
+    if (input.start_time !== undefined) setIf(input.start_time.trim() || null, ['start_time', 'hora_inicio'], true);
+    if (input.end_time !== undefined) setIf(input.end_time.trim() || null, ['end_time', 'hora_fim'], true);
+    if (input.location !== undefined) setIf(input.location.trim() || null, ['location', 'local'], true);
+    if (input.meeting_point !== undefined) setIf(input.meeting_point.trim() || null, ['meeting_point', 'ponto_encontro'], true);
+    if (input.price_per_person !== undefined) setIf(Math.max(0, Number(input.price_per_person) || 0), ['price_per_person', 'price', 'valor']);
     if (input.payment_deadline !== undefined) setIf(input.payment_deadline || null, ['payment_deadline', 'prazo_pagamento']);
-    if (input.what_to_bring !== undefined) setIf(input.what_to_bring.trim() || null, ['what_to_bring', 'o_que_levar']);
-    if (input.description !== undefined) setIf(input.description.trim() || null, ['description', 'descricao']);
+    if (input.what_to_bring !== undefined) setIf(input.what_to_bring.trim() || null, ['what_to_bring', 'o_que_levar'], true);
+    if (input.description !== undefined) setIf(input.description.trim() || null, ['description', 'descricao'], true);
     if (input.requires_authorization !== undefined) setIf(input.requires_authorization, ['requires_authorization', 'exige_autorizacao']);
-    if ('max_capacity' in input) setIf(input.max_capacity ?? null, ['max_capacity', 'capacity', 'vagas']);
-    if (input.status !== undefined) setIf(input.status, ['status']);
+    if ('max_capacity' in input) {
+      const cap = input.max_capacity !== null && input.max_capacity !== undefined ? Number(input.max_capacity) : null;
+      setIf(cap && Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : null, ['max_capacity', 'capacity', 'vagas']);
+    }
+    if (input.status !== undefined) {
+      if (opts?.useStatusOverride) {
+        if (opts.statusOverride !== null && opts.statusOverride !== undefined) {
+          setIf(opts.statusOverride, ['status']);
+        }
+      } else {
+        setIf(input.status, ['status']);
+      }
+    }
     if ('fin_event_id' in input) setIf(input.fin_event_id ?? null, ['fin_event_id', 'financial_event_id']);
+
+    if (opts?.creatorCol) {
+      const userId = this.supabaseService.currentUser()?.id;
+      if (userId) p[opts.creatorCol] = userId;
+    }
 
     return p;
   }
@@ -474,24 +556,82 @@ export class EventsService {
     const client = this.supabaseService.getClient();
     if (client && orgId !== 'demo') {
       await this.discoverSchema(client);
-      for (let attempt = 0; attempt < 15; attempt++) {
-        const payload = this.buildEventPayload(orgId, input);
+      const emptyStringTextCols = new Set<string>();
+      let creatorCol: string | null = null;
+      const statusCandidates = this.getStatusCandidates(input.status);
+      const typeCandidates = this.getEventTypeCandidates(input.event_type);
+      let statusIdx = 0;
+      let typeIdx = 0;
+      let lastError: unknown = null;
+
+      for (let attempt = 0; attempt < 55; attempt++) {
+        const payload = this.buildEventPayload(orgId, input, {
+          emptyStringTextCols,
+          creatorCol,
+          useStatusOverride: true,
+          statusOverride: statusCandidates[statusIdx],
+          useEventTypeOverride: true,
+          eventTypeOverride: typeCandidates[typeIdx]
+        });
         const { data, error } = await client.from('agenda_events').insert(payload).select().single();
         if (!error && data) {
-          const created = this.mapEventRow(data as Record<string, unknown>, draft);
+          const row = data as Record<string, unknown>;
+          this.tableColumns.set('agenda_events', new Set([...(this.tableColumns.get('agenda_events') || []), ...Object.keys(row)]));
+          const created = this.mapEventRow(row, draft);
           this.events.update(list => [created, ...list]);
           this.saveLocalCache(orgId);
           return created;
         }
         if (error) {
-          const match = (error.message || '').match(/Could not find the '([^']+)' column/);
-          if (match?.[1]) {
-            this.markUnsupported('agenda_events', match[1]);
+          lastError = error;
+          const missingCol = this.extractMissingColumn(error.message);
+          if (missingCol) {
+            this.markUnsupported('agenda_events', missingCol);
             continue;
           }
+
+          if (error.code === '23502' || (error.message || '').toLowerCase().includes('null value in column')) {
+            const nullCol = this.extractNullColumn(error.message);
+            if (nullCol) {
+              if (['created_by', 'user_id', 'leader_id', 'author_id'].includes(nullCol) && !creatorCol) {
+                creatorCol = nullCol;
+                continue;
+              }
+              if (!emptyStringTextCols.has(nullCol) && ['location', 'local', 'meeting_point', 'ponto_encontro', 'what_to_bring', 'o_que_levar', 'description', 'descricao', 'start_time', 'hora_inicio', 'end_time', 'hora_fim'].includes(nullCol)) {
+                emptyStringTextCols.add(nullCol);
+                continue;
+              }
+            }
+          }
+
+          if (error.code === '23514' || (error.message || '').toLowerCase().includes('violates check constraint')) {
+            const msgLower = (error.message || '').toLowerCase();
+            if (msgLower.includes('status') && statusIdx + 1 < statusCandidates.length) {
+              statusIdx += 1;
+              continue;
+            }
+            if ((msgLower.includes('type') || msgLower.includes('tipo')) && typeIdx + 1 < typeCandidates.length) {
+              typeIdx += 1;
+              continue;
+            }
+            if (!msgLower.includes('type') && !msgLower.includes('tipo') && statusIdx + 1 < statusCandidates.length) {
+              statusIdx += 1;
+              continue;
+            }
+            if (typeIdx + 1 < typeCandidates.length) {
+              typeIdx += 1;
+              continue;
+            }
+          }
+
           throw new Error(translateSupabaseError(error, 'Erro ao salvar evento.'));
         }
       }
+
+      if (lastError) {
+        throw new Error(translateSupabaseError(lastError, 'Erro ao salvar evento no Supabase.'));
+      }
+      throw new Error('Não foi possível salvar o evento no Supabase.');
     }
 
     this.events.update(list => [draft, ...list]);
@@ -507,8 +647,21 @@ export class EventsService {
     const client = this.supabaseService.getClient();
     if (client && !eventId.startsWith('ag_') && orgId) {
       await this.discoverSchema(client);
-      for (let attempt = 0; attempt < 15; attempt++) {
-        const payload = this.buildEventPayload(undefined, updated);
+      const emptyStringTextCols = new Set<string>();
+      const statusCandidates = updated.status ? this.getStatusCandidates(updated.status).filter((v): v is string => v !== null) : [];
+      const typeCandidates = updated.event_type ? this.getEventTypeCandidates(updated.event_type).filter((v): v is string => v !== null) : [];
+      let statusIdx = 0;
+      let typeIdx = 0;
+      let lastError: unknown = null;
+
+      for (let attempt = 0; attempt < 55; attempt++) {
+        const payload = this.buildEventPayload(undefined, updated, {
+          emptyStringTextCols,
+          useStatusOverride: Boolean(updated.status && statusCandidates.length > 0),
+          statusOverride: statusCandidates[statusIdx],
+          useEventTypeOverride: Boolean(updated.event_type && typeCandidates.length > 0),
+          eventTypeOverride: typeCandidates[typeIdx]
+        });
         if (Object.keys(payload).length === 0) break;
         const { data, error } = await client
           .from('agenda_events')
@@ -519,19 +672,43 @@ export class EventsService {
           .single();
 
         if (!error && data) {
-          const mapped = this.mapEventRow(data as Record<string, unknown>, { ...(existing || ({} as AgendaEvent)), ...updated } as AgendaEvent);
+          const row = data as Record<string, unknown>;
+          this.tableColumns.set('agenda_events', new Set([...(this.tableColumns.get('agenda_events') || []), ...Object.keys(row)]));
+          const mapped = this.mapEventRow(row, { ...(existing || ({} as AgendaEvent)), ...updated } as AgendaEvent);
           this.events.update(list => list.map(e => (e.id === eventId ? mapped : e)));
           this.saveLocalCache(orgId);
           return mapped;
         }
         if (error) {
-          const match = (error.message || '').match(/Could not find the '([^']+)' column/);
-          if (match?.[1]) {
-            this.markUnsupported('agenda_events', match[1]);
+          lastError = error;
+          const missingCol = this.extractMissingColumn(error.message);
+          if (missingCol) {
+            this.markUnsupported('agenda_events', missingCol);
             continue;
+          }
+          if (error.code === '23502' || (error.message || '').toLowerCase().includes('null value in column')) {
+            const nullCol = this.extractNullColumn(error.message);
+            if (nullCol && !emptyStringTextCols.has(nullCol) && ['location', 'local', 'meeting_point', 'ponto_encontro', 'what_to_bring', 'o_que_levar', 'description', 'descricao', 'start_time', 'hora_inicio', 'end_time', 'hora_fim'].includes(nullCol)) {
+              emptyStringTextCols.add(nullCol);
+              continue;
+            }
+          }
+          if (error.code === '23514' || (error.message || '').toLowerCase().includes('violates check constraint')) {
+            const msgLower = (error.message || '').toLowerCase();
+            if (msgLower.includes('status') && statusIdx + 1 < statusCandidates.length) {
+              statusIdx += 1;
+              continue;
+            }
+            if ((msgLower.includes('type') || msgLower.includes('tipo')) && typeIdx + 1 < typeCandidates.length) {
+              typeIdx += 1;
+              continue;
+            }
           }
           throw new Error(translateSupabaseError(error, 'Erro ao atualizar evento.'));
         }
+      }
+      if (lastError) {
+        throw new Error(translateSupabaseError(lastError, 'Erro ao atualizar evento.'));
       }
     }
 
@@ -725,9 +902,9 @@ export class EventsService {
             break;
           }
           if (error) {
-            const match = (error.message || '').match(/Could not find the '([^']+)' column/);
-            if (match?.[1]) {
-              this.markUnsupported('event_invites', match[1]);
+            const missingCol = this.extractMissingColumn(error.message);
+            if (missingCol) {
+              this.markUnsupported('event_invites', missingCol);
               continue;
             }
             if (error.code === '23505') {
@@ -796,9 +973,9 @@ export class EventsService {
           .eq('org_id', orgId);
 
         if (!error) break;
-        const match = (error.message || '').match(/Could not find the '([^']+)' column/);
-        if (match?.[1]) {
-          this.markUnsupported('event_invites', match[1]);
+        const missingCol = this.extractMissingColumn(error.message);
+        if (missingCol) {
+          this.markUnsupported('event_invites', missingCol);
           continue;
         }
         this.invites.update(list => list.map(i => (i.id === inviteId ? existing : i)));
@@ -903,9 +1080,9 @@ export class EventsService {
             return mapped;
           }
           if (error) {
-            const match = (error.message || '').match(/Could not find the '([^']+)' column/);
-            if (match?.[1]) {
-              this.markUnsupported('message_templates', match[1]);
+            const missingCol = this.extractMissingColumn(error.message);
+            if (missingCol) {
+              this.markUnsupported('message_templates', missingCol);
               continue;
             }
             throw new Error(translateSupabaseError(error, 'Erro ao atualizar modelo de mensagem.'));
@@ -935,9 +1112,9 @@ export class EventsService {
             return mapped;
           }
           if (error) {
-            const match = (error.message || '').match(/Could not find the '([^']+)' column/);
-            if (match?.[1]) {
-              this.markUnsupported('message_templates', match[1]);
+            const missingCol = this.extractMissingColumn(error.message);
+            if (missingCol) {
+              this.markUnsupported('message_templates', missingCol);
               continue;
             }
             throw new Error(translateSupabaseError(error, 'Erro ao salvar modelo de mensagem.'));

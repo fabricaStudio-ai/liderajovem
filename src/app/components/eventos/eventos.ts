@@ -1486,15 +1486,16 @@ export class EventosComponent {
   }
 
   async saveEvent() {
-    if (this.eventForm.invalid) {
+    const v = this.eventForm.getRawValue();
+    if (this.eventForm.invalid || !v.title.trim() || !v.event_date) {
       this.toastService.error('Informe pelo menos o título e a data do evento.');
       return;
     }
-    const v = this.eventForm.getRawValue();
     this.saving.set(true);
     try {
       const editId = this.editingEventId();
-      const capVal = v.max_capacity !== null && String(v.max_capacity).trim() !== '' ? Number(v.max_capacity) : null;
+      const rawCap = v.max_capacity !== null && String(v.max_capacity).trim() !== '' ? Number(v.max_capacity) : null;
+      const capVal = rawCap && Number.isFinite(rawCap) && rawCap > 0 ? Math.floor(rawCap) : null;
 
       if (editId) {
         await this.eventsService.updateEvent(editId, {
@@ -1505,7 +1506,7 @@ export class EventosComponent {
           end_time: v.end_time,
           location: v.location,
           meeting_point: v.meeting_point,
-          price_per_person: Number(v.price_per_person) || 0,
+          price_per_person: Math.max(0, Number(v.price_per_person) || 0),
           payment_deadline: v.payment_deadline,
           what_to_bring: v.what_to_bring,
           description: v.description,
@@ -1514,7 +1515,14 @@ export class EventosComponent {
           status: v.status
         });
         if (v.create_fin_box && !this.editingEventHasFinBox()) {
-          await this.eventsService.createFinancialBoxForEvent(editId);
+          try {
+            await this.eventsService.createFinancialBoxForEvent(editId);
+          } catch (finErr: unknown) {
+            const err = finErr as { message?: string };
+            this.closeEventFormModal();
+            this.toastService.info(`Evento atualizado, mas o caixa financeiro não foi vinculado: ${err.message || 'verifique o módulo Financeiro.'}`);
+            return;
+          }
         }
         this.closeEventFormModal();
         this.toastService.success('Evento atualizado!');
@@ -1527,7 +1535,7 @@ export class EventosComponent {
           end_time: v.end_time,
           location: v.location,
           meeting_point: v.meeting_point,
-          price_per_person: Number(v.price_per_person) || 0,
+          price_per_person: Math.max(0, Number(v.price_per_person) || 0),
           payment_deadline: v.payment_deadline,
           what_to_bring: v.what_to_bring,
           description: v.description,
@@ -1536,11 +1544,21 @@ export class EventosComponent {
           status: v.status,
           fin_event_id: null
         });
+        let finBoxWarning: string | null = null;
         if (v.create_fin_box) {
-          await this.eventsService.createFinancialBoxForEvent(created.id);
+          try {
+            await this.eventsService.createFinancialBoxForEvent(created.id);
+          } catch (finErr: unknown) {
+            const err = finErr as { message?: string };
+            finBoxWarning = err.message || 'Erro ao vincular caixa financeiro.';
+          }
         }
         this.closeEventFormModal();
-        this.toastService.success('Evento criado!');
+        if (finBoxWarning) {
+          this.toastService.info(`Evento criado, mas sem caixa financeiro: ${finBoxWarning}`);
+        } else {
+          this.toastService.success('Evento criado!');
+        }
         this.openEventDetail(created, 'convidados');
       }
     } catch (e: unknown) {

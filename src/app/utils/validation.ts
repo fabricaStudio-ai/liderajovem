@@ -90,6 +90,10 @@ export function translateSupabaseError(
     return 'Preencha todos os campos obrigatórios antes de salvar.';
   }
 
+  if (code === '23514' || msgLower.includes('violates check constraint')) {
+    return 'Valor inválido para um dos campos selecionados. Confira tipo e status.';
+  }
+
   if (code === '22P02' || msgLower.includes('invalid input syntax')) {
     return 'Formato de dado inválido. Confira datas, números ou campos preenchidos.';
   }
@@ -98,7 +102,7 @@ export function translateSupabaseError(
     return 'Registro não encontrado no banco de dados.';
   }
 
-  if (code === 'PGRST204' || msgLower.includes('could not find the')) {
+  if (code === 'PGRST204' || code === '42703' || msgLower.includes('could not find the')) {
     return 'Algum campo opcional não existe na tabela do Supabase.';
   }
 

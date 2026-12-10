@@ -796,7 +796,9 @@ export class LiderJovemService {
           break;
         }
         if (error) {
-          const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+          const match =
+            (error.message || '').match(/Could not find the '([^']+)' column/) ||
+            (error.message || '').match(/column "([^"]+)"(?: of relation "[^"]+")? does not exist/);
           if (match?.[1]) {
             this.unsupportedHistoryColumns.add(match[1]);
             continue;
@@ -909,7 +911,9 @@ export class LiderJovemService {
         const { error } = await client.from('youths').update(payload).eq('id', id);
         if (!error) break;
 
-        const match = (error.message || '').match(/Could not find the '([^']+)' column/);
+        const match =
+          (error.message || '').match(/Could not find the '([^']+)' column/) ||
+          (error.message || '').match(/column "([^"]+)"(?: of relation "[^"]+")? does not exist/);
         if (match?.[1]) {
           this.unsupportedYouthColumns.add(match[1]);
           continue;
@@ -951,15 +955,19 @@ export class LiderJovemService {
     });
 
     const orgId = this.supabaseService.currentOrg()?.id || youth.org_id || 'demo';
-    await this.recordStatusHistoryEntry(
-      orgId,
-      youthId,
-      previousStatus,
-      input.status,
-      input.mode,
-      cleanReason,
-      nowIso
-    );
+    try {
+      await this.recordStatusHistoryEntry(
+        orgId,
+        youthId,
+        previousStatus,
+        input.status,
+        input.mode,
+        cleanReason,
+        nowIso
+      );
+    } catch {
+      // Youth care status was already persisted; do not fail if status_history is unavailable
+    }
   }
 
   async acceptAutoCareStatus(youthId: string) {
@@ -1964,7 +1972,7 @@ export class LiderJovemService {
     }
 
     const statusMap = this.getCarsStatusMap();
-    const inRiskCount = Object.values(statusMap).filter(s => s === 'amarelo' || s === 'vermelho').length;
+    const inRiskCount = Object.values(statusMap).filter(s => s === 'vermelho').length;
     const finSummary = this.getFinancialSummary();
     const ordersSummary = this.getOrdersSummary();
 

@@ -69,6 +69,12 @@ export class SupabaseService {
   }
 
   private async initClient() {
+    if (typeof window === 'undefined') {
+      this.isConfigured.set(false);
+      this.isInitialized.set(true);
+      return;
+    }
+
     const envCreds = this.getBuildEnvCredentials();
     if (envCreds.url && envCreds.anonKey) {
       this.createSupabaseClient(envCreds.url, envCreds.anonKey);
@@ -77,12 +83,6 @@ export class SupabaseService {
 
     if (typeof environment !== 'undefined' && environment.supabaseUrl && environment.supabaseAnonKey) {
       this.createSupabaseClient(environment.supabaseUrl, environment.supabaseAnonKey);
-      return;
-    }
-
-    if (typeof window === 'undefined') {
-      this.isConfigured.set(false);
-      this.isInitialized.set(true);
       return;
     }
 

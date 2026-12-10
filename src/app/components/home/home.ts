@@ -194,7 +194,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             <div class="flex items-center gap-2.5 min-w-0">
               <div
                 class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
-                [class]="featuredAlerts().length > 0 ? 'bg-[#EF4444]/12 text-[#EF4444]' : 'bg-[#22C55E]/12 text-[#22C55E]'"
+                [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/12 text-[#EF4444]' : featuredAlerts().length > 0 ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : 'bg-[#22C55E]/12 text-[#22C55E]'"
               >
                 <app-ui-icon [name]="featuredAlerts().length > 0 ? 'bell' : 'check-circle-2'" [size]="19" />
               </div>
@@ -204,7 +204,10 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                     Precisam de atenção
                   </h2>
                   @if (activeAlerts().length > 0) {
-                    <span class="px-2 py-0.5 rounded-full bg-[#EF4444]/15 text-rose-700 dark:text-rose-300 text-[11px] font-extrabold tabular-nums">
+                    <span
+                      class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums"
+                      [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/15 text-rose-700 dark:text-rose-300' : 'bg-[#F59E0B]/15 text-amber-800 dark:text-amber-300'"
+                    >
                       {{ activeAlerts().length }}
                     </span>
                   }
@@ -529,7 +532,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
           </div>
         </button>
 
-        <!-- Bento 3: Em Risco (Soft Amber/Red) -->
+        <!-- Bento 3: Em Risco (Vermelho / Preocupante) -->
         <button
           type="button"
           (click)="navigateToTab('alertas')"
@@ -538,14 +541,13 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
           <div class="flex items-center justify-between gap-2">
             <div
               class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
-              [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/12 text-[#EF4444]' : 'bg-[#22C55E]/12 text-[#22C55E]'"
+              [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/12 text-[#EF4444]' : careCounts().amarelo > 0 ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : 'bg-[#22C55E]/12 text-[#22C55E]'"
             >
-              <app-ui-icon [name]="stats().inRiskCount > 0 ? 'alert-triangle' : 'check-circle-2'" [size]="19" />
+              <app-ui-icon [name]="stats().inRiskCount > 0 ? 'alert-triangle' : careCounts().amarelo > 0 ? 'clock' : 'check-circle-2'" [size]="19" />
             </div>
             <span
               class="w-2.5 h-2.5 rounded-full shrink-0"
-              [class.bg-[#EF4444]]="stats().inRiskCount > 0"
-              [class.bg-[#22C55E]]="stats().inRiskCount === 0"
+              [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]' : careCounts().amarelo > 0 ? 'bg-[#F59E0B]' : 'bg-[#22C55E]'"
             ></span>
           </div>
           <div>
@@ -553,6 +555,15 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             <div class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5">
               {{ stats().inRiskCount }}
             </div>
+            @if (careCounts().amarelo > 0) {
+              <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">
+                {{ careCounts().amarelo }} em atenção
+              </div>
+            } @else if (stats().inRiskCount === 0) {
+              <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                Todos bem
+              </div>
+            }
           </div>
         </button>
 
@@ -770,7 +781,10 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
           <div class="space-y-4">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2.5">
-                <div class="w-10 h-10 rounded-2xl bg-[#EF4444]/12 text-[#EF4444] flex items-center justify-center shrink-0">
+                <div
+                  class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                  [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/12 text-[#EF4444]' : youthsInCare().length > 0 ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : 'bg-[#22C55E]/12 text-[#22C55E]'"
+                >
                   <app-ui-icon name="heart" [size]="19" />
                 </div>
                 <div>
@@ -779,7 +793,10 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                 </div>
               </div>
               @if (youthsInCare().length > 0) {
-                <span class="px-2.5 py-1 rounded-xl bg-rose-500/12 text-[#EF4444] text-xs font-bold tabular-nums">
+                <span
+                  class="px-2.5 py-1 rounded-xl text-xs font-bold tabular-nums"
+                  [class]="stats().inRiskCount > 0 ? 'bg-rose-500/12 text-[#EF4444]' : 'bg-[#F59E0B]/15 text-amber-800 dark:text-amber-300'"
+                >
                   {{ youthsInCare().length }}
                 </span>
               }
