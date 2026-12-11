@@ -38,6 +38,7 @@ import { UiButton } from '../../ui/ui-button';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 import { UiChip } from '../../ui/ui-chip';
+import { UiChipBar } from '../../ui/ui-chip-bar';
 
 type EventListFilter = 'abertos' | 'encerrados' | 'cancelados';
 type EventDetailTab = 'painel' | 'convidados' | 'camisetas' | 'mensagens';
@@ -55,14 +56,15 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
     UiButton,
     UiBottomSheet,
     UiEmptyState,
-    UiChip
+    UiChip,
+    UiChipBar
   ],
   host: {
     '(window:focus)': 'handleWindowReturn()',
     '(document:visibilitychange)': 'handleVisibilityReturn()'
   },
   template: `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-5 print:hidden">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-8 space-y-5 print:hidden min-w-0">
       <!-- Header -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -89,7 +91,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
       </div>
 
       <!-- Filter Chips -->
-      <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <app-ui-chip-bar>
         <app-ui-chip [active]="listFilter() === 'abertos'" tone="emerald" icon="calendar" (clicked)="listFilter.set('abertos')">
           Abertos ({{ counts().abertos }})
         </app-ui-chip>
@@ -99,7 +101,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
         <app-ui-chip [active]="listFilter() === 'cancelados'" tone="rose" icon="x" (clicked)="listFilter.set('cancelados')">
           Cancelados ({{ counts().cancelados }})
         </app-ui-chip>
-      </div>
+      </app-ui-chip-bar>
 
       <!-- Events List -->
       @if (filteredEvents().length === 0) {
@@ -177,9 +179,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         </span>
                       }
                       @if (ev.location) {
-                        <span class="inline-flex items-center gap-1 truncate max-w-[180px]">
-                          <app-ui-icon name="map-pin" [size]="13" />
-                          {{ ev.location }}
+                        <span class="inline-flex items-start gap-1 break-words min-w-0">
+                          <app-ui-icon name="map-pin" [size]="13" iconClass="shrink-0 mt-0.5" />
+                          <span class="break-words">{{ ev.location }}</span>
                         </span>
                       }
                       @if (ev.price_per_person > 0) {
@@ -198,20 +200,20 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       type="button"
                       [disabled]="evClosed"
                       (click)="openEditEventModal(ev)"
-                      class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer shrink-0 disabled:opacity-40 disabled:pointer-events-none"
+                      class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer shrink-0 disabled:opacity-40 disabled:pointer-events-none"
                       [title]="evClosed ? 'Evento encerrado (somente leitura)' : 'Editar evento'"
                       aria-label="Editar evento"
                     >
-                      <app-ui-icon name="pencil" [size]="16" />
+                      <app-ui-icon name="pencil" [size]="17" />
                     </button>
                   }
                 </div>
 
                 <!-- Urgent Alert Banner (Payment deadline < 3d or missing authorizations) -->
                 @if (stats.hasUrgentAlert && !evClosed) {
-                  <div class="p-2.5 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200 font-semibold">
-                    <app-ui-icon name="alert-triangle" [size]="15" iconClass="text-[#F59E0B] shrink-0" />
-                    <span class="truncate">
+                  <div class="p-3 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200 font-semibold">
+                    <app-ui-icon name="alert-triangle" [size]="15" iconClass="text-[#F59E0B] shrink-0 mt-0.5" />
+                    <span class="break-words min-w-0">
                       @if (stats.paymentDeadlineDaysLeft !== null && stats.paymentDeadlineDaysLeft < 3 && stats.unpaidCount > 0) {
                         Prazo de pagamento próximo · {{ stats.unpaidCount }} pendente(s)
                       } @else {
@@ -223,14 +225,14 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
                 <!-- Capacity & Confirmations Progress -->
                 <div class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.05] space-y-2">
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-slate-600 dark:text-slate-300 tabular-nums break-words">
                       <strong>{{ stats.confirmedCount }}</strong> confirmados de {{ stats.totalInvited }} convidados
                       @if (ev.max_capacity) {
                         <span class="text-slate-400"> · Vagas: {{ ev.max_capacity }}</span>
                       }
                     </span>
-                    <span class="font-extrabold text-[#6D5DFB] dark:text-indigo-400 tabular-nums">
+                    <span class="font-extrabold text-[#6D5DFB] dark:text-indigo-400 tabular-nums shrink-0">
                       {{ stats.confirmedPercent }}%
                     </span>
                   </div>
@@ -244,32 +246,40 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               </div>
 
               <!-- Card Footer Actions -->
-              <div class="flex items-center gap-2 pt-1">
-                <app-ui-button variant="primary" size="sm" [fullWidth]="true" icon="users" (clicked)="openEventDetail(ev, 'convidados')">
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <app-ui-button variant="primary" size="md" [fullWidth]="true" icon="users" (clicked)="openEventDetail(ev, 'convidados')" class="flex-1 min-w-[140px]">
                   {{ evClosed ? 'Ver detalhes' : 'Gerenciar' }}
                 </app-ui-button>
                 @if (!evClosed) {
-                  <app-ui-button variant="emerald" size="sm" icon="send" (clicked)="openEventDetail(ev, 'mensagens')">
+                  <app-ui-button variant="emerald" size="md" icon="send" (clicked)="openEventDetail(ev, 'mensagens')">
                     Mensagens
                   </app-ui-button>
                 } @else if (ev.has_shirt) {
-                  <app-ui-button variant="outline" size="sm" icon="shirt" (clicked)="openEventDetail(ev, 'camisetas')">
+                  <app-ui-button variant="outline" size="md" icon="shirt" (clicked)="openEventDetail(ev, 'camisetas')">
                     Camisetas
                   </app-ui-button>
                 }
                 <button
                   type="button"
                   (click)="exportEventIcs(ev)"
-                  class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#6D5DFB]/15 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
+                  class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#6D5DFB]/15 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer shrink-0"
                   title="Exportar para o calendário (.ics)"
                   aria-label="Exportar para o calendário"
                 >
-                  <app-ui-icon name="download" [size]="16" />
+                  <app-ui-icon name="download" [size]="18" />
                 </button>
               </div>
             </div>
           }
         </div>
+
+        @if (canEdit()) {
+          <div class="pt-2">
+            <app-ui-button variant="primary" size="lg" icon="plus" [fullWidth]="true" (clicked)="openCreateEventModal()">
+              Novo Evento
+            </app-ui-button>
+          </div>
+        }
       }
 
       <!-- Bottom Sheet: Create / Edit Event -->
@@ -377,7 +387,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               <button
                 type="button"
                 (click)="toggleFormRegistrationStatus()"
-                class="px-3 py-1.5 rounded-xl font-bold text-[11px] border transition cursor-pointer shrink-0"
+                class="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs border transition cursor-pointer shrink-0"
                 [class]="eventForm.controls.registration_status.value === 'aberto'
                   ? 'bg-[#22C55E]/15 border-[#22C55E]/35 text-emerald-700 dark:text-emerald-300'
                   : 'bg-slate-200/80 dark:bg-white/[0.08] border-slate-300/60 dark:border-white/10 text-slate-700 dark:text-slate-300'"
@@ -387,10 +397,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
             </div>
 
             <!-- Requires Authorization Toggle -->
-            <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-xs">
-              <div class="flex items-center gap-2.5">
-                <app-ui-icon name="shield-alert" [size]="18" iconClass="text-[#F59E0B]" />
-                <div>
+            <label class="flex items-center justify-between gap-3 p-3.5 min-h-[48px] rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <app-ui-icon name="shield-alert" [size]="18" iconClass="text-[#F59E0B] shrink-0" />
+                <div class="min-w-0">
                   <span class="font-bold text-slate-800 dark:text-slate-100 block">Exigir autorização dos responsáveis</span>
                   <span class="text-[11px] text-slate-500 dark:text-slate-400">Mostra selo "Autorização OK" por jovem e filtro de pendências</span>
                 </div>
@@ -400,10 +410,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
             <!-- T-Shirt Sale Toggle & Configuration -->
             <div class="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-[#6D5DFB]/10 border border-[#6D5DFB]/25 space-y-3 text-xs">
-              <label class="flex items-center justify-between gap-3 cursor-pointer">
-                <div class="flex items-center gap-2.5">
-                  <app-ui-icon name="shirt" [size]="18" iconClass="text-[#6D5DFB] dark:text-indigo-300" />
-                  <div>
+              <label class="flex items-center justify-between gap-3 min-h-[48px] cursor-pointer">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <app-ui-icon name="shirt" [size]="18" iconClass="text-[#6D5DFB] dark:text-indigo-300 shrink-0" />
+                  <div class="min-w-0">
                     <span class="font-bold text-slate-800 dark:text-slate-100 block">Vender camiseta neste evento</span>
                     <span class="text-[11px] text-slate-500 dark:text-slate-400">Permite escolher tamanho na confirmação e controlar entregas/pagamentos</span>
                   </div>
@@ -434,7 +444,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         <button
                           type="button"
                           (click)="toggleFormShirtSize(sz)"
-                          class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer"
+                          class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer"
                           [class]="active
                             ? 'bg-[#6D5DFB] border-[#6D5DFB] text-white'
                             : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400'"
@@ -449,12 +459,12 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         type="text"
                         [formControl]="customShirtSizeControl"
                         placeholder="Outro tamanho (ex.: XXG)"
-                        class="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                        class="flex-1 min-h-[48px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-base text-slate-900 dark:text-white"
                       />
                       <button
                         type="button"
                         (click)="addCustomFormShirtSize()"
-                        class="px-3 py-1.5 rounded-xl bg-[#6D5DFB] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                        class="min-h-[48px] px-4 py-2 rounded-xl bg-[#6D5DFB] text-white text-xs font-bold cursor-pointer shrink-0"
                       >
                         + Adicionar
                       </button>
@@ -515,20 +525,20 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               type="button"
               (click)="atualizarLista(ev.id)"
               [disabled]="invitesLoading()"
-              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer disabled:opacity-50"
+              class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer disabled:opacity-50"
               title="Atualizar lista de convidados"
               aria-label="Atualizar lista de convidados"
             >
-              <app-ui-icon name="refresh-cw" [size]="15" [iconClass]="invitesLoading() ? 'animate-spin text-[#6D5DFB]' : ''" />
+              <app-ui-icon name="refresh-cw" [size]="17" [iconClass]="invitesLoading() ? 'animate-spin text-[#6D5DFB]' : ''" />
             </button>
             <button
               type="button"
               (click)="exportEventIcs(ev)"
-              class="hidden sm:flex w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 items-center justify-center cursor-pointer"
+              class="hidden sm:flex w-11 h-11 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 items-center justify-center cursor-pointer"
               title="Exportar .ics"
               aria-label="Exportar para o calendário"
             >
-              <app-ui-icon name="download" [size]="16" />
+              <app-ui-icon name="download" [size]="17" />
             </button>
             @if (canEdit()) {
               <app-ui-button
@@ -545,11 +555,11 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               <button
                 type="button"
                 (click)="askDeleteEvent(ev)"
-                class="w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
                 title="Excluir evento"
                 aria-label="Excluir evento"
               >
-                <app-ui-icon name="trash-2" [size]="16" />
+                <app-ui-icon name="trash-2" [size]="17" />
               </button>
             }
           </div>
@@ -560,7 +570,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 text-xs">
                 <div class="flex items-center gap-2 min-w-0 flex-1 text-slate-700 dark:text-slate-200">
                   <app-ui-icon name="lock" [size]="16" iconClass="text-slate-500 shrink-0" />
-                  <span class="font-semibold">
+                  <span class="font-semibold break-words">
                     Evento encerrado (somente leitura). Respostas, chamada, camisetas e caixa permanecem visíveis.
                   </span>
                 </div>
@@ -579,14 +589,17 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
             }
 
             <!-- Sub-navigation inside Detail -->
-            <div class="flex bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl gap-1 overflow-x-auto no-scrollbar">
+            <div
+              class="grid gap-1 bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl"
+              [class]="ev.has_shirt ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'"
+            >
               <button
                 type="button"
                 (click)="selectDetailTab('convidados', ev.id)"
                 [class.bg-white]="detailTab() === 'convidados'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'convidados'"
                 [class.shadow-sm]="detailTab() === 'convidados'"
-                class="flex-1 min-w-[92px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
+                class="min-h-[48px] py-2 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer flex items-center justify-center text-center leading-tight"
               >
                 Convidados ({{ invites.length }})
               </button>
@@ -596,7 +609,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                 [class.bg-white]="detailTab() === 'painel'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'painel'"
                 [class.shadow-sm]="detailTab() === 'painel'"
-                class="flex-1 min-w-[70px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
+                class="min-h-[48px] py-2 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer flex items-center justify-center text-center leading-tight"
               >
                 Painel
               </button>
@@ -607,7 +620,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                   [class.bg-white]="detailTab() === 'camisetas'"
                   [class.dark:bg-[#1A2440]]="detailTab() === 'camisetas'"
                   [class.shadow-sm]="detailTab() === 'camisetas'"
-                  class="flex-1 min-w-[84px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
+                  class="min-h-[48px] py-2 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer flex items-center justify-center text-center leading-tight"
                 >
                   Camisetas
                 </button>
@@ -618,7 +631,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                 [class.bg-white]="detailTab() === 'mensagens'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'mensagens'"
                 [class.shadow-sm]="detailTab() === 'mensagens'"
-                class="flex-1 min-w-[84px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
+                class="min-h-[48px] py-2 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer flex items-center justify-center text-center leading-tight"
               >
                 Mensagens
               </button>
@@ -784,7 +797,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
                 <!-- RSVP Status Filtered List (with timestamp & youth message + manual marking) -->
                 <div class="space-y-2.5">
-                  <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  <app-ui-chip-bar surface="card">
                     <app-ui-chip [active]="panelRsvpFilter() === 'confirmado'" tone="emerald" (clicked)="panelRsvpFilter.set('confirmado')">
                       Confirmados ({{ stats.confirmedCount }})
                     </app-ui-chip>
@@ -800,7 +813,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                     <app-ui-chip [active]="panelRsvpFilter() === 'todos'" tone="indigo" (clicked)="panelRsvpFilter.set('todos')">
                       Todos ({{ stats.totalInvited }})
                     </app-ui-chip>
-                  </div>
+                  </app-ui-chip-bar>
 
                   @if (panelFilteredInvites().length === 0) {
                     <div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.06] text-center text-slate-400">
@@ -816,7 +829,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             <div class="flex items-center gap-2.5 min-w-0 flex-1">
                               <app-ui-avatar [name]="y ? y.name : 'Jovem'" size="sm" tone="indigo" />
                               <div class="min-w-0 flex-1">
-                                <div class="font-bold text-slate-900 dark:text-white text-xs truncate">
+                                <div class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">
                                   {{ y ? y.name : 'Jovem removido' }}
                                 </div>
                                 <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap tabular-nums mt-0.5">
@@ -837,29 +850,29 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                               <button
                                 type="button"
                                 (click)="copyConfirmLink(inv)"
-                                class="px-2 py-1 rounded-lg bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-[10px] font-bold text-[#6D5DFB] dark:text-indigo-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                class="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-xs font-bold text-[#6D5DFB] dark:text-indigo-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
                                 title="Copiar link de confirmação"
                               >
-                                <app-ui-icon name="link-2" [size]="12" />
+                                <app-ui-icon name="link-2" [size]="13" />
                                 <span>Copiar link</span>
                               </button>
                             }
                           </div>
 
                           @if (inv.rsvp_msg) {
-                            <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-[11px] text-slate-700 dark:text-slate-200">
+                            <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-xs text-slate-700 dark:text-slate-200 break-words">
                               <strong class="text-[#22C55E]">Recado do jovem:</strong> "{{ inv.rsvp_msg }}"
                             </div>
                           }
 
                           @if (canEdit()) {
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                               @for (opt of rsvpOptions; track opt.key) {
                                 <button
                                   type="button"
                                   [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
                                   (click)="setRsvp(inv, opt.key)"
-                                  class="py-1.5 px-2 rounded-xl text-[10px] font-bold transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none text-center"
+                                  class="min-h-[44px] py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none text-center"
                                   [class]="inv.rsvp === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
                                 >
                                   {{ opt.label }}
@@ -959,7 +972,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       <span class="font-bold text-slate-700 dark:text-slate-200">Texto para WhatsApp</span>
                       <button type="button" (click)="clipboardFallbackText.set(null)" class="text-slate-400 hover:text-slate-600 text-xs cursor-pointer">Fechar</button>
                     </div>
-                    <textarea readonly rows="5" class="w-full p-2.5 rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-slate-200">{{ clipboardFallbackText() }}</textarea>
+                    <textarea readonly rows="5" class="w-full p-3 rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-base text-slate-800 dark:text-slate-200">{{ clipboardFallbackText() }}</textarea>
                   </div>
                 }
               </div>
@@ -975,7 +988,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                     <span class="font-bold text-slate-800 dark:text-slate-100">
                       Lista de convidados
                     </span>
-                    <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
                       <app-ui-button
                         variant="outline"
                         size="sm"
@@ -998,7 +1011,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                 </div>
 
                 <!-- Guest Filters (Computed from event_invites.rsvp) -->
-                <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                <app-ui-chip-bar surface="card">
                   <app-ui-chip [active]="guestFilter() === 'todos'" tone="indigo" (clicked)="guestFilter.set('todos')">
                     Todos ({{ rsvpCounts.todos }})
                   </app-ui-chip>
@@ -1019,7 +1032,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       Faltam autorizações ({{ stats.missingAuthCount }})
                     </app-ui-chip>
                   }
-                </div>
+                </app-ui-chip-bar>
 
                 @if (invitesLoading() && invites.length === 0) {
                   <div class="space-y-2.5 animate-pulse">
@@ -1041,12 +1054,12 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       @let inv = row.invite;
                       @let pay = row.payment;
                       <div class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
-                        <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex flex-col min-[400px]:flex-row min-[400px]:items-start justify-between gap-2.5">
                           <div class="flex items-center gap-2.5 min-w-0 flex-1">
                             <app-ui-avatar [name]="y ? y.name : 'Jovem removido'" size="sm" tone="indigo" />
                             <div class="min-w-0 flex-1">
                               <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="font-bold text-slate-900 dark:text-white text-sm truncate">
+                                <span class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">
                                   {{ y ? y.name : 'Jovem removido' }}
                                 </span>
                                 <span [class]="rsvpPillClass(inv.rsvp)">
@@ -1059,8 +1072,8 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                                   </span>
                                 }
                               </div>
-                              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums mt-0.5">
-                                <span>{{ y?.cellGroup || 'Sem grupo' }}</span>
+                              <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums mt-0.5">
+                                <span class="break-words">{{ y?.cellGroup || 'Sem grupo' }}</span>
                                 @if (inv.rsvp_at) {
                                   <span>· Resposta em {{ inv.rsvp_at | date:'dd/MM/yyyy HH:mm' }}</span>
                                 }
@@ -1087,18 +1100,18 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             </div>
                           </div>
 
-                          <div class="flex items-center gap-1 shrink-0">
+                          <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
                             @if (ev.requires_authorization) {
                               <button
                                 type="button"
                                 [disabled]="!canWriteEvent"
                                 (click)="toggleAuthOk(inv)"
-                                class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                                class="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                                 [class]="inv.authorization_ok
                                   ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
                                   : 'bg-[#F59E0B]/15 text-amber-800 dark:text-amber-300 border border-[#F59E0B]/30'"
                               >
-                                <app-ui-icon [name]="inv.authorization_ok ? 'check-circle-2' : 'shield-alert'" [size]="13" />
+                                <app-ui-icon [name]="inv.authorization_ok ? 'check-circle-2' : 'shield-alert'" [size]="14" />
                                 <span>{{ inv.authorization_ok ? 'Autorização OK' : 'Sem autoriz.' }}</span>
                               </button>
                             }
@@ -1107,10 +1120,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                               <button
                                 type="button"
                                 (click)="copyConfirmLink(inv)"
-                                class="w-8 h-8 rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer"
+                                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer"
                                 title="Copiar link de confirmação"
                               >
-                                <app-ui-icon name="link-2" [size]="14" />
+                                <app-ui-icon name="link-2" [size]="16" />
                               </button>
                             }
 
@@ -1119,45 +1132,45 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                                 type="button"
                                 [disabled]="evClosed"
                                 (click)="openPersonalNoteModal(inv, y?.name || 'Jovem')"
-                                class="w-8 h-8 rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                                 title="Recado pessoal ({recado})"
                               >
-                                <app-ui-icon name="file-text" [size]="14" />
+                                <app-ui-icon name="file-text" [size]="16" />
                               </button>
                               <button
                                 type="button"
                                 [disabled]="evClosed"
                                 (click)="removeInvite(inv.id)"
-                                class="w-8 h-8 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+                                class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                                 title="Remover convidado"
                               >
-                                <app-ui-icon name="x" [size]="14" />
+                                <app-ui-icon name="x" [size]="16" />
                               </button>
                             }
                           </div>
                         </div>
 
                         @if (inv.rsvp_msg) {
-                          <div class="px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-[#22C55E]/10 border border-[#22C55E]/25 text-[11px] text-slate-700 dark:text-slate-200">
+                          <div class="px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-[#22C55E]/10 border border-[#22C55E]/25 text-xs text-slate-700 dark:text-slate-200 break-words">
                             <strong class="text-[#22C55E]">Recado:</strong> "{{ inv.rsvp_msg }}"
                           </div>
                         }
 
                         @if (inv.note) {
-                          <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-[11px] text-slate-600 dark:text-slate-300">
+                          <div class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/60 dark:border-white/[0.06] text-xs text-slate-600 dark:text-slate-300 break-words">
                             <strong class="text-[#6D5DFB] dark:text-indigo-300">Recado p/ envio:</strong> {{ inv.note }}
                           </div>
                         }
 
                         <!-- One-tap RSVP Status Switcher (Writes directly to event_invites.rsvp) + Quick Payment -->
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 flex-1 min-w-[200px]">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-1 min-w-0">
                             @for (opt of rsvpOptions; track opt.key) {
                               <button
                                 type="button"
                                 [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
                                 (click)="setRsvp(inv, opt.key)"
-                                class="py-1.5 px-2 rounded-xl text-[11px] font-bold transition cursor-pointer disabled:pointer-events-none disabled:opacity-45 text-center"
+                                class="min-h-[44px] py-2 px-2 rounded-xl text-xs font-bold transition cursor-pointer disabled:pointer-events-none disabled:opacity-45 text-center"
                                 [class]="inv.rsvp === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
                               >
                                 {{ opt.label }}
@@ -1170,9 +1183,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                               type="button"
                               [disabled]="evClosed"
                               (click)="markInvitePaid(ev, y)"
-                              class="px-2.5 py-1.5 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
+                              class="min-h-[44px] px-3 py-2 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
                             >
-                              <app-ui-icon name="check" [size]="13" />
+                              <app-ui-icon name="check" [size]="14" />
                               <span>Marcar pago</span>
                             </button>
                           }
@@ -1270,7 +1283,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         <span class="font-bold text-slate-700 dark:text-slate-200">Texto para WhatsApp</span>
                         <button type="button" (click)="clipboardFallbackText.set(null)" class="text-slate-400 text-xs cursor-pointer">Fechar</button>
                       </div>
-                      <textarea readonly rows="4" class="w-full p-2 rounded-xl bg-slate-50 dark:bg-[#131A2E] text-xs">{{ clipboardFallbackText() }}</textarea>
+                      <textarea readonly rows="4" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-[#131A2E] text-base">{{ clipboardFallbackText() }}</textarea>
                     </div>
                   }
                 </div>
@@ -1286,11 +1299,11 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       <div class="flex items-start justify-between gap-2 flex-wrap">
                         <div class="flex items-center gap-2.5 min-w-0 flex-1">
                           <app-ui-avatar [name]="y ? y.name : 'Jovem'" size="sm" tone="indigo" />
-                          <div class="min-w-0">
-                            <div class="font-bold text-slate-900 dark:text-white text-sm truncate">
+                          <div class="min-w-0 flex-1">
+                            <div class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">
                               {{ y ? y.name : 'Jovem removido' }}
                             </div>
-                            <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
+                            <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
                               <span [class]="rsvpBadgeClass(inv.rsvp)">{{ rsvpLabel(inv.rsvp) }}</span>
                               @if (inv.shirt_size) {
                                 <span>· Tam. <strong>{{ inv.shirt_size }}</strong> ({{ qty }}x)</span>
@@ -1309,9 +1322,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             [href]="buildChargeShirtUrl(ev, y, inv)"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="px-2.5 py-1.5 rounded-xl bg-[#22C55E]/15 hover:bg-[#22C55E]/25 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] inline-flex items-center gap-1 shrink-0"
+                            class="min-h-[44px] px-3 py-2 rounded-xl bg-[#22C55E]/15 hover:bg-[#22C55E]/25 text-emerald-700 dark:text-emerald-300 font-bold text-xs inline-flex items-center gap-1.5 shrink-0"
                           >
-                            <app-ui-icon name="message-circle" [size]="13" />
+                            <app-ui-icon name="message-circle" [size]="15" />
                             <span>Cobrar</span>
                           </a>
                         }
@@ -1324,7 +1337,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           [value]="inv.shirt_size || ''"
                           (change)="updateInviteShirtSize(inv, $any($event.target).value)"
                           aria-label="Tamanho da camiseta"
-                          class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-xs font-bold text-slate-800 dark:text-white disabled:opacity-45"
+                          class="min-h-[48px] px-3 py-2 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-base font-bold text-slate-800 dark:text-white disabled:opacity-45"
                         >
                           <option value="">Sem tamanho</option>
                           @for (sz of getAvailableShirtSizes(ev); track sz) {
@@ -1336,12 +1349,12 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           type="button"
                           [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
                           (click)="toggleShirtPaid(inv)"
-                          class="px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 border transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                          class="min-h-[48px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                           [class]="inv.shirt_paid
                             ? 'bg-[#22C55E] border-[#22C55E] text-white'
                             : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'"
                         >
-                          <app-ui-icon [name]="inv.shirt_paid ? 'check-circle-2' : 'banknote'" [size]="13" />
+                          <app-ui-icon [name]="inv.shirt_paid ? 'check-circle-2' : 'banknote'" [size]="15" />
                           <span>{{ inv.shirt_paid ? 'Pago' : 'Pagar' }}</span>
                         </button>
 
@@ -1349,12 +1362,12 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           type="button"
                           [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
                           (click)="toggleShirtPickedUp(inv)"
-                          class="px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 border transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                          class="min-h-[48px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                           [class]="inv.shirt_picked_up
                             ? 'bg-[#6D5DFB] border-[#6D5DFB] text-white'
                             : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'"
                         >
-                          <app-ui-icon [name]="inv.shirt_picked_up ? 'check-square' : 'package'" [size]="13" />
+                          <app-ui-icon [name]="inv.shirt_picked_up ? 'check-square' : 'package'" [size]="15" />
                           <span>{{ inv.shirt_picked_up ? 'Retirou' : 'Marcar retirada' }}</span>
                         </button>
                       </div>
@@ -1383,7 +1396,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                     }
                   </div>
 
-                  <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  <app-ui-chip-bar surface="card">
                     @for (tpl of currentEventTemplates(); track tpl.id) {
                       <app-ui-chip
                         [active]="selectedTemplateId() === tpl.id"
@@ -1396,7 +1409,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         }
                       </app-ui-chip>
                     }
-                  </div>
+                  </app-ui-chip-bar>
                 </div>
 
                 <!-- Template Editor -->
@@ -1419,7 +1432,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                   <!-- Clickable Placeholders -->
                   @if (canWriteEvent) {
                     <div class="space-y-1.5">
-                      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+                      <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
                         Toque para inserir campo automático no texto:
                       </span>
                       <div class="flex flex-wrap gap-1.5">
@@ -1427,7 +1440,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           <button
                             type="button"
                             (click)="insertPlaceholder(ph.token)"
-                            class="px-2 py-1 rounded-lg bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#6D5DFB] text-[11px] font-mono font-bold text-[#6D5DFB] dark:text-indigo-300 transition cursor-pointer"
+                            class="min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#6D5DFB] text-xs font-mono font-bold text-[#6D5DFB] dark:text-indigo-300 transition cursor-pointer"
                             [title]="ph.label"
                           >
                             {{ ph.token }}
@@ -1443,7 +1456,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       formControlName="content"
                       [readonly]="!canWriteEvent"
                       rows="5"
-                      class="w-full p-3.5 rounded-2xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:border-[#6D5DFB]"
+                      class="w-full p-3.5 rounded-2xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-base text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:border-[#6D5DFB]"
                       placeholder="Escreva a mensagem usando {nome}, {evento}, {data}, {hora}, {local}..."
                     ></textarea>
                   </div>
@@ -1452,7 +1465,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                     <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                       <app-ui-button
                         variant="primary"
-                        size="sm"
+                        size="md"
                         icon="check"
                         [disabled]="evClosed"
                         [loading]="savingTemplate()"
@@ -1462,7 +1475,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       </app-ui-button>
                       <app-ui-button
                         variant="outline"
-                        size="sm"
+                        size="md"
                         icon="copy"
                         [disabled]="evClosed"
                         [loading]="savingTemplate()"
@@ -1485,7 +1498,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       <select
                         [value]="previewYouthId() || invites[0].youth_id"
                         (change)="previewYouthId.set($any($event.target).value)"
-                        class="px-2.5 py-1 rounded-xl bg-white dark:bg-[#131A2E] border border-emerald-300/60 dark:border-white/10 text-xs text-slate-800 dark:text-white"
+                        class="min-h-[48px] max-w-full px-3 py-2 rounded-xl bg-white dark:bg-[#131A2E] border border-emerald-300/60 dark:border-white/10 text-base text-slate-800 dark:text-white"
                       >
                         @for (inv of invites; track inv.id) {
                           <option [value]="inv.youth_id">{{ getYouthName(inv.youth_id) }}</option>
@@ -1493,7 +1506,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       </select>
                     }
                   </div>
-                  <p class="text-xs text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed bg-white/80 dark:bg-black/20 p-3 rounded-xl">
+                  <p class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed bg-white/80 dark:bg-black/20 p-3 rounded-xl break-words">
                     {{ livePreviewText() }}
                   </p>
                 </div>
@@ -1506,17 +1519,17 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         <app-ui-icon name="send" [size]="16" iconClass="text-[#22C55E]" />
                         <span>Enviar para todos (fila guiada)</span>
                       </h3>
-                      <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p class="text-xs text-slate-500 dark:text-slate-400">
                         Abre um jovem por vez no WhatsApp e marca como enviado ao retornar.
                       </p>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] font-bold text-[11px] tabular-nums">
+                    <span class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] font-bold text-xs tabular-nums">
                       {{ queueEntries().length }} na fila
                     </span>
                   </div>
 
                   <!-- Queue Filter Chips -->
-                  <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  <app-ui-chip-bar surface="card">
                     <app-ui-chip [active]="queueFilter() === 'todos'" tone="indigo" (clicked)="setQueueFilter('todos')">
                       Todos
                     </app-ui-chip>
@@ -1529,7 +1542,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                     <app-ui-chip [active]="queueFilter() === 'confirmados'" tone="emerald" (clicked)="setQueueFilter('confirmados')">
                       Só confirmados
                     </app-ui-chip>
-                  </div>
+                  </app-ui-chip-bar>
 
                   @if (queueEntries().length === 0) {
                     <p class="text-center py-4 text-slate-400">Nenhum convidado encontrado para este filtro de envio.</p>
@@ -1540,18 +1553,18 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       </div>
                       <div class="font-bold text-slate-900 dark:text-white text-sm">Fila concluída!</div>
                       <p class="text-slate-500 dark:text-slate-400">Você percorreu todos os jovens desta seleção.</p>
-                      <app-ui-button variant="secondary" size="sm" icon="rotate-ccw" (clicked)="restartQueue()">
+                      <app-ui-button variant="secondary" size="md" icon="rotate-ccw" (clicked)="restartQueue()">
                         Reiniciar fila
                       </app-ui-button>
                     </div>
                   } @else if (currentQueueItem(); as qItem) {
                     <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
                           <app-ui-avatar [name]="qItem.youth.name" size="sm" tone="emerald" />
-                          <div class="min-w-0">
-                            <div class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ qItem.youth.name }}</div>
-                            <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                          <div class="min-w-0 flex-1">
+                            <div class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">{{ qItem.youth.name }}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                               Jovem {{ clampedQueueIndex() + 1 }} de {{ queueEntries().length }}
                               @if (qItem.invite.message_sent_at) {
                                 · <span class="text-[#22C55E] font-bold">Já enviado</span>
@@ -1559,18 +1572,18 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             </div>
                           </div>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
+                        <span class="px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold shrink-0">
                           {{ rsvpLabel(qItem.invite.rsvp) }}
                         </span>
                       </div>
 
-                      <p class="text-[11px] text-slate-700 dark:text-slate-200 whitespace-pre-line bg-white dark:bg-[#0A0F1E] p-3 rounded-xl border border-slate-200/60 dark:border-white/[0.05] max-h-36 overflow-y-auto">
+                      <p class="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line bg-white dark:bg-[#0A0F1E] p-3 rounded-xl border border-slate-200/60 dark:border-white/[0.05] max-h-36 overflow-y-auto break-words">
                         {{ qItem.renderedMessage }}
                       </p>
 
                       <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                         @if (evClosed) {
-                          <app-ui-button variant="emerald" size="sm" icon="message-circle" [disabled]="true">
+                          <app-ui-button variant="emerald" size="md" icon="message-circle" [disabled]="true">
                             Envio bloqueado (evento encerrado)
                           </app-ui-button>
                         } @else {
@@ -1579,18 +1592,18 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             target="_blank"
                             rel="noopener noreferrer"
                             (click)="onQueueWhatsAppClick(qItem.invite.id)"
-                            class="w-full sm:flex-1 py-2.5 px-4 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition min-h-[42px]"
+                            class="w-full sm:flex-1 py-3 px-4 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-2xl text-sm font-bold inline-flex items-center justify-center gap-2 shadow-xs transition min-h-[48px]"
                           >
-                            <app-ui-icon name="message-circle" [size]="16" />
+                            <app-ui-icon name="message-circle" [size]="18" />
                             <span>Abrir WhatsApp</span>
                           </a>
 
                           @if (canEdit()) {
-                            <app-ui-button variant="primary" size="sm" icon="check" (clicked)="markQueueSentAndNext(qItem.invite.id)">
+                            <app-ui-button variant="primary" size="md" icon="check" (clicked)="markQueueSentAndNext(qItem.invite.id)">
                               Enviado e próximo
                             </app-ui-button>
                           }
-                          <app-ui-button variant="secondary" size="sm" icon="skip-forward" (clicked)="skipQueueNext()">
+                          <app-ui-button variant="secondary" size="md" icon="skip-forward" (clicked)="skipQueueNext()">
                             Pular
                           </app-ui-button>
                         }
@@ -1640,22 +1653,22 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                   type="button"
                   [disabled]="alreadyInvited"
                   (click)="togglePickerYouth(y.id)"
-                  class="w-full p-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left transition cursor-pointer disabled:opacity-50 disabled:cursor-default"
+                  class="w-full min-h-[48px] p-3 rounded-2xl border flex items-center justify-between gap-2 text-left transition cursor-pointer disabled:opacity-50 disabled:cursor-default"
                   [class]="picked || alreadyInvited
                     ? 'bg-[#6D5DFB]/10 border-[#6D5DFB]/40 text-slate-900 dark:text-white'
                     : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/70 dark:border-white/[0.06] text-slate-700 dark:text-slate-200'"
                 >
-                  <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
                     <app-ui-avatar [name]="y.name" size="sm" tone="indigo" />
-                    <div class="min-w-0">
-                      <div class="font-bold truncate">{{ y.name }}</div>
-                      <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ y.cellGroup }}</div>
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold text-sm break-words line-clamp-2">{{ y.name }}</div>
+                      <div class="text-xs text-slate-500 dark:text-slate-400 break-words">{{ y.cellGroup }}</div>
                     </div>
                   </div>
                   @if (alreadyInvited) {
-                    <span class="text-[10px] font-bold text-[#22C55E]">Já convidado</span>
+                    <span class="text-xs font-bold text-[#22C55E] shrink-0">Já convidado</span>
                   } @else {
-                    <app-ui-icon [name]="picked ? 'check-square' : 'square'" [size]="18" [iconClass]="picked ? 'text-[#6D5DFB]' : 'text-slate-400'" />
+                    <app-ui-icon [name]="picked ? 'check-square' : 'square'" [size]="20" [iconClass]="picked ? 'text-[#6D5DFB]' : 'text-slate-400'" />
                   }
                 </button>
               }

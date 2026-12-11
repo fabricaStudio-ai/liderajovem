@@ -15,6 +15,7 @@ import { normalizeWhatsAppDigits } from '../../utils/validation';
 import { UiIcon } from '../../ui/ui-icon';
 import { UiButton } from '../../ui/ui-button';
 import { UiChip } from '../../ui/ui-chip';
+import { UiChipBar } from '../../ui/ui-chip-bar';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 
@@ -41,14 +42,15 @@ interface PendingPickupNotice {
     UiIcon,
     UiButton,
     UiChip,
+    UiChipBar,
     UiBottomSheet,
     UiEmptyState
   ],
   template: `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-6">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-8 space-y-5 min-w-0">
       <!-- Module Header -->
-      <div class="flex items-center justify-between gap-3">
-        <div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
           <span class="text-xs uppercase tracking-wider text-orange-500 dark:text-orange-400 font-bold">
             Módulo de Encomendas
           </span>
@@ -64,17 +66,17 @@ interface PendingPickupNotice {
       </div>
 
       <!-- Horizontal Filter Chips -->
-      <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-        <app-ui-chip [active]="filterTab() === 'todas'" tone="orange" (clicked)="filterTab.set('todas')">
+      <app-ui-chip-bar>
+        <app-ui-chip [active]="filterTab() === 'todas'" tone="orange" icon="shopping-bag" (clicked)="filterTab.set('todas')">
           Todas ({{ campaigns().length }})
         </app-ui-chip>
-        <app-ui-chip [active]="filterTab() === 'pendentes'" tone="orange" (clicked)="filterTab.set('pendentes')">
+        <app-ui-chip [active]="filterTab() === 'pendentes'" tone="orange" icon="banknote" (clicked)="filterTab.set('pendentes')">
           Pendentes Pagamento
         </app-ui-chip>
-        <app-ui-chip [active]="filterTab() === 'retirada'" tone="orange" (clicked)="filterTab.set('retirada')">
+        <app-ui-chip [active]="filterTab() === 'retirada'" tone="orange" icon="package" (clicked)="filterTab.set('retirada')">
           Aguardando Retirada
         </app-ui-chip>
-      </div>
+      </app-ui-chip-bar>
 
       <!-- Campaigns List -->
       @if (campaigns().length === 0) {
@@ -92,8 +94,8 @@ interface PendingPickupNotice {
             @let stats = getCampaignStats(camp.id);
             <div class="lj-card lj-card-hover p-5 space-y-4 flex flex-col justify-between">
               <div class="space-y-4">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="flex items-start gap-3 min-w-0">
+                <div class="flex flex-col min-[400px]:flex-row min-[400px]:items-start justify-between gap-3">
+                  <div class="flex items-start gap-3 min-w-0 flex-1">
                     @if (camp.photoUrl) {
                       <img
                         [src]="camp.photoUrl"
@@ -106,7 +108,7 @@ interface PendingPickupNotice {
                         <app-ui-icon name="shopping-bag" [size]="20" />
                       </div>
                     }
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-2 flex-wrap">
                         <span
                           class="text-[10px] uppercase font-bold px-2.5 py-0.5 rounded-full"
@@ -119,12 +121,12 @@ interface PendingPickupNotice {
                         </span>
                         <span class="text-xs font-semibold text-slate-400 tabular-nums">R$ {{ camp.unitPrice.toFixed(2) }} un.</span>
                       </div>
-                      <h3 class="font-display font-bold text-slate-900 dark:text-white text-lg mt-1 truncate">{{ camp.name }}</h3>
+                      <h3 class="font-display font-bold text-slate-900 dark:text-white text-lg mt-1 break-words line-clamp-2 leading-snug">{{ camp.name }}</h3>
                     </div>
                   </div>
 
-                  <div class="flex items-center gap-1 shrink-0">
-                    <app-ui-button variant="outline" size="sm" icon="eye" (clicked)="openCampaignDetail(camp)">
+                  <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                    <app-ui-button variant="outline" size="md" icon="eye" (clicked)="openCampaignDetail(camp)">
                       Gerenciar
                     </app-ui-button>
                     @if (canEdit()) {
@@ -132,10 +134,10 @@ interface PendingPickupNotice {
                         type="button"
                         (click)="openEditCampaignModal(camp)"
                         aria-label="Editar campanha"
-                        class="w-10 h-10 rounded-2xl hover:bg-indigo-500/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition active:scale-95 cursor-pointer"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl hover:bg-indigo-500/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition active:scale-95 cursor-pointer"
                         title="Editar campanha"
                       >
-                        <app-ui-icon name="pencil" [size]="16" />
+                        <app-ui-icon name="pencil" [size]="17" />
                       </button>
                     }
                     @if (isAdmin()) {
@@ -143,17 +145,17 @@ interface PendingPickupNotice {
                         type="button"
                         (click)="askDeleteCampaign(camp)"
                         aria-label="Excluir campanha"
-                        class="w-10 h-10 rounded-2xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center transition active:scale-95 cursor-pointer"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center transition active:scale-95 cursor-pointer"
                         title="Excluir campanha"
                       >
-                        <app-ui-icon name="trash-2" [size]="16" />
+                        <app-ui-icon name="trash-2" [size]="17" />
                       </button>
                     }
                   </div>
                 </div>
 
                 <!-- Progress Bars (% Paid and % Picked Up) -->
-                <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] p-3.5 rounded-2xl">
+                <div class="grid grid-cols-1 min-[340px]:grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] p-3.5 rounded-2xl">
                   <div class="space-y-1.5">
                     <div class="flex justify-between font-semibold text-slate-600 dark:text-slate-400 text-[11px] tabular-nums">
                       <span>Pago</span>
@@ -186,6 +188,14 @@ interface PendingPickupNotice {
             </div>
           }
         </div>
+
+        @if (canEdit()) {
+          <div class="pt-2">
+            <app-ui-button variant="primary" size="lg" icon="shopping-bag" [fullWidth]="true" (clicked)="openNewCampaignModal()">
+              Nova Campanha
+            </app-ui-button>
+          </div>
+        }
       }
 
       <!-- Campaign Detail Bottom Sheet -->
@@ -214,7 +224,7 @@ interface PendingPickupNotice {
                   <select
                     [value]="curCamp.status"
                     (change)="onStatusChange(curCamp.id, $event)"
-                    class="px-3 py-2 bg-white dark:bg-[#131A2E] border border-slate-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                    class="min-h-[48px] px-3 py-2 bg-white dark:bg-[#131A2E] border border-slate-200 dark:border-white/[0.08] rounded-xl text-base font-semibold text-slate-900 dark:text-white"
                   >
                     <option value="aberta">Aberta</option>
                     <option value="fechada">Fechada</option>
@@ -264,29 +274,29 @@ interface PendingPickupNotice {
                     @let youth = getYouth(ord.youthId);
                     @let totalCost = curCamp.unitPrice * ord.quantity;
                     @if (youth) {
-                      <div class="p-3.5 bg-slate-50 dark:bg-white/[0.03] rounded-2xl border border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div class="p-3.5 bg-slate-50 dark:bg-white/[0.03] rounded-2xl border border-slate-200/70 dark:border-white/[0.06] flex flex-col gap-3 text-xs min-w-0">
                         <div class="flex items-center gap-3 min-w-0">
                           <div class="w-10 h-10 rounded-2xl bg-orange-500/15 text-orange-500 font-display font-bold flex items-center justify-center text-xs shrink-0">
                             {{ ord.size || 'UN' }}
                           </div>
-                          <div class="min-w-0">
-                            <div class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ youth.name }}</div>
-                            <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap tabular-nums">
+                          <div class="min-w-0 flex-1">
+                            <div class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">{{ youth.name }}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap tabular-nums">
                               <span>Qtd: <strong>{{ ord.quantity }}x</strong></span>
                               <span>· Pago: <strong class="text-[#22C55E]">R$ {{ ord.paidAmount.toFixed(2) }}</strong> / R$ {{ totalCost.toFixed(2) }}</span>
                             </div>
                             @if (ord.notes) {
-                              <div class="text-[11px] text-slate-400 mt-0.5">Obs: {{ ord.notes }}</div>
+                              <div class="text-xs text-slate-400 mt-0.5 break-words">Obs: {{ ord.notes }}</div>
                             }
                           </div>
                         </div>
 
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex flex-wrap items-center gap-2 w-full">
                           @if (canEdit()) {
                             <button
                               type="button"
                               (click)="togglePickup(ord.id)"
-                              class="px-3 py-1.5 rounded-xl text-xs font-semibold transition min-h-[36px] active:scale-95 cursor-pointer"
+                              class="px-3.5 py-2 rounded-xl text-xs font-semibold transition min-h-[48px] active:scale-95 cursor-pointer"
                               [class.lj-gradient-primary]="ord.pickedUp"
                               [class.text-white]="ord.pickedUp"
                               [class.bg-slate-200]="!ord.pickedUp"
@@ -298,7 +308,7 @@ interface PendingPickupNotice {
                             </button>
 
                             @if (ord.paidAmount < totalCost) {
-                              <app-ui-button variant="emerald" size="sm" (clicked)="quickPayOrder(curCamp, ord)">
+                              <app-ui-button variant="emerald" size="md" (clicked)="quickPayOrder(curCamp, ord)">
                                 Quitar
                               </app-ui-button>
                             }
@@ -307,14 +317,14 @@ interface PendingPickupNotice {
                               type="button"
                               (click)="openEditOrderModal(curCamp, ord)"
                               aria-label="Editar pedido"
-                              class="w-9 h-9 rounded-xl bg-white dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.06] text-slate-500 dark:text-slate-300 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer"
+                              class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl bg-white dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.06] text-slate-500 dark:text-slate-300 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer"
                               title="Editar pedido"
                             >
-                              <app-ui-icon name="pencil" [size]="15" />
+                              <app-ui-icon name="pencil" [size]="17" />
                             </button>
                           } @else {
                             <span
-                              class="px-2.5 py-1 rounded-xl text-[11px] font-semibold"
+                              class="px-3 py-1.5 rounded-xl text-xs font-semibold"
                               [class.lj-gradient-primary]="ord.pickedUp"
                               [class.text-white]="ord.pickedUp"
                               [class.bg-slate-200]="!ord.pickedUp"
@@ -332,10 +342,10 @@ interface PendingPickupNotice {
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label="Cobrar no WhatsApp"
-                              class="w-9 h-9 bg-[#22C55E]/12 text-[#22C55E] rounded-xl flex items-center justify-center hover:bg-[#22C55E]/20 transition"
+                              class="w-12 h-12 min-w-[48px] min-h-[48px] bg-[#22C55E]/12 text-[#22C55E] rounded-xl flex items-center justify-center hover:bg-[#22C55E]/20 transition"
                               title="Cobrar no WhatsApp"
                             >
-                              <app-ui-icon name="message-circle" [size]="16" />
+                              <app-ui-icon name="message-circle" [size]="18" />
                             </a>
                           }
 
@@ -344,10 +354,10 @@ interface PendingPickupNotice {
                               type="button"
                               (click)="askDeleteOrder(ord)"
                               aria-label="Excluir pedido"
-                              class="w-9 h-9 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                              class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
                               title="Excluir pedido"
                             >
-                              <app-ui-icon name="trash-2" [size]="15" />
+                              <app-ui-icon name="trash-2" [size]="17" />
                             </button>
                           }
                         </div>
@@ -376,7 +386,7 @@ interface PendingPickupNotice {
               <label for="campName" class="lj-field-label">Nome da Campanha *</label>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <div class="lj-field">
                 <select id="campType" formControlName="type" class="lj-field-input">
                   <option value="camiseta">Camiseta / Vestuário</option>
@@ -391,7 +401,7 @@ interface PendingPickupNotice {
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <div class="lj-field">
                 <input id="campDead" type="date" formControlName="deadline" class="lj-field-input" />
                 <label for="campDead" class="lj-field-label">Data Limite *</label>
@@ -451,7 +461,7 @@ interface PendingPickupNotice {
               <label for="ordYouth" class="lj-field-label">Jovem *</label>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <div class="lj-field">
                 <select id="ordSize" formControlName="size" class="lj-field-input">
                   <option value="PP">PP</option>
@@ -472,13 +482,13 @@ interface PendingPickupNotice {
             </div>
 
             @if (editingOrderId()) {
-              <div class="grid grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
                 <div class="lj-field">
                   <input id="ordPaid" type="number" min="0" step="0.01" formControlName="paidAmount" placeholder=" " class="lj-field-input" />
                   <label for="ordPaid" class="lj-field-label">Valor Pago (R$)</label>
                 </div>
-                <label class="flex items-center gap-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-xs">
-                  <input type="checkbox" formControlName="pickedUp" class="w-4 h-4 accent-[#6D5DFB]" />
+                <label class="flex items-center gap-2.5 p-3.5 min-h-[48px] rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-sm">
+                  <input type="checkbox" formControlName="pickedUp" class="w-5 h-5 accent-[#6D5DFB] shrink-0" />
                   <span class="font-semibold text-slate-700 dark:text-slate-200">Já retirado</span>
                 </label>
               </div>
@@ -525,7 +535,7 @@ interface PendingPickupNotice {
 
             <div>
               <span class="block font-semibold text-slate-600 dark:text-slate-300 mb-2">Divisão por Tamanho:</span>
-              <div class="grid grid-cols-3 gap-2">
+              <div class="grid grid-cols-2 min-[360px]:grid-cols-3 gap-2">
                 @for (entry of supp.sizeBreakdown; track entry.size) {
                   <div class="bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] p-3 rounded-2xl text-center">
                     <div class="text-[10px] text-slate-400 uppercase font-bold">{{ entry.size }}</div>
@@ -555,18 +565,18 @@ interface PendingPickupNotice {
         >
           <div class="space-y-2 text-xs">
             @for (item of arrivedNotices(); track item.order.id) {
-              <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="font-bold text-slate-900 dark:text-white truncate text-sm">{{ item.youth.name }}</div>
-                  <div class="text-[11px] text-slate-400">{{ item.order.quantity }}x ({{ item.order.size }})</div>
+              <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] flex flex-col min-[360px]:flex-row min-[360px]:items-center justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-slate-900 dark:text-white break-words text-sm">{{ item.youth.name }}</div>
+                  <div class="text-xs text-slate-400">{{ item.order.quantity }}x ({{ item.order.size }})</div>
                 </div>
                 <a
                   [href]="item.whatsappUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="px-3.5 py-2 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl font-bold flex items-center gap-1.5 shrink-0 min-h-[38px] transition active:scale-95"
+                  class="px-4 py-2.5 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl font-bold flex items-center justify-center gap-1.5 shrink-0 min-h-[48px] transition active:scale-95"
                 >
-                  <app-ui-icon name="message-circle" [size]="15" />
+                  <app-ui-icon name="message-circle" [size]="16" />
                   <span>Avisar</span>
                 </a>
               </div>
@@ -646,7 +656,7 @@ interface PendingPickupNotice {
             readonly
             rows="7"
             [value]="shareTextModal()!"
-            class="w-full p-3.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-xs text-slate-900 dark:text-white leading-relaxed"
+            class="w-full p-3.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-base text-slate-900 dark:text-white leading-relaxed"
           ></textarea>
 
           <div sheet-footer>

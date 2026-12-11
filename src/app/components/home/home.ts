@@ -27,29 +27,29 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
     RegisterContactSheet
   ],
   template: `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-6">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-3 pb-8 space-y-5 min-w-0">
       <!-- Aurora Hero Header -->
-      <section class="lj-aurora rounded-3xl p-5 sm:p-7 text-white shadow-[var(--lj-shadow-lg)] relative overflow-hidden">
+      <section class="lj-aurora rounded-3xl p-4 sm:p-7 text-white shadow-[var(--lj-shadow-lg)] relative overflow-hidden">
         <!-- Ambient blurred glows -->
         <div class="absolute -right-10 -top-12 w-52 h-52 rounded-full bg-white/15 blur-3xl pointer-events-none"></div>
         <div class="absolute -left-10 -bottom-16 w-56 h-56 rounded-full bg-pink-400/20 blur-3xl pointer-events-none"></div>
 
-        <div class="relative z-10 flex items-start justify-between gap-3">
-          <div class="flex items-center gap-3.5 min-w-0">
+        <div class="relative z-10 flex items-start justify-between gap-2.5 min-w-0">
+          <div class="flex items-start gap-3 min-w-0 flex-1">
             <app-ui-logo variant="icon" [size]="34" badge="aurora" />
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 text-xs font-semibold text-white/85">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-white/90">
                 <span class="font-display"><span class="font-normal">Cuida</span><span class="font-extrabold">Jovem</span></span>
                 <span class="opacity-60">·</span>
-                <span class="truncate">{{ orgName() }}</span>
+                <span class="break-words">{{ orgName() }}</span>
                 @if (todayBirthdays().length > 0) {
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8B84A] text-[#0A0F1E] text-[10px] font-bold shrink-0">
-                    <app-ui-icon name="cake" [size]="11" />
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8B84A] text-[#0A0F1E] text-[11px] font-bold shrink-0">
+                    <app-ui-icon name="cake" [size]="12" />
                     Hoje
                   </span>
                 }
               </div>
-              <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5 truncate">
+              <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-1 break-words leading-tight">
                 {{ getGreeting() }}, {{ leaderName() }}
               </h1>
             </div>
@@ -59,43 +59,43 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             <button
               type="button"
               (click)="toggleThemeQuick()"
-              class="w-11 h-11 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 backdrop-blur-md flex items-center justify-center transition active:scale-[0.97] cursor-pointer"
+              class="w-12 h-12 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 backdrop-blur-md flex items-center justify-center transition active:scale-[0.97] cursor-pointer"
               [attr.aria-label]="isDarkActive() ? 'Mudar para modo claro' : 'Mudar para modo escuro'"
               title="Alternar tema"
             >
-              <app-ui-icon [name]="isDarkActive() ? 'sun' : 'moon'" [size]="19" />
+              <app-ui-icon [name]="isDarkActive() ? 'sun' : 'moon'" [size]="20" />
             </button>
             <button
               type="button"
               (click)="navigateToMore('ajustes')"
-              class="w-11 h-11 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 backdrop-blur-md flex items-center justify-center transition active:scale-[0.97] cursor-pointer"
-              aria-label="Abrir ajustes"
-              title="Ajustes"
+              class="w-12 h-12 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 backdrop-blur-md flex items-center justify-center transition active:scale-[0.97] cursor-pointer"
+              aria-label="Abrir configurações"
+              title="Configurações"
             >
-              <app-ui-icon name="settings" [size]="19" />
+              <app-ui-icon name="settings" [size]="20" />
             </button>
           </div>
         </div>
 
         <!-- Quick Status Strip inside Hero -->
-        <div class="relative z-10 mt-6 pt-4 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs text-white/90">
-          <div class="flex items-center gap-4 flex-wrap">
+        <div class="relative z-10 mt-5 pt-4 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-white/95">
+          <div class="flex items-center gap-x-4 gap-y-1.5 flex-wrap text-xs sm:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <app-ui-icon name="calendar" [size]="14" />
-              {{ stats().meetingsCount }} {{ stats().meetingsCount === 1 ? 'encontro registrado' : 'encontros registrados' }}
+              <app-ui-icon name="calendar" [size]="15" />
+              {{ stats().meetingsCount }} {{ stats().meetingsCount === 1 ? 'encontro' : 'encontros' }}
             </span>
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <app-ui-icon name="heart" [size]="14" />
+              <app-ui-icon name="heart" [size]="15" />
               {{ youthsInCare().length }} {{ youthsInCare().length === 1 ? 'jovem para cuidar' : 'jovens para cuidar' }}
             </span>
           </div>
           <button
             type="button"
             (click)="navigateToTab('chamada')"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white text-[#0A0F1E] font-bold text-xs shadow-sm hover:bg-white/95 transition active:scale-[0.97] cursor-pointer min-h-[38px]"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-white text-[#0A0F1E] font-extrabold text-sm shadow-sm hover:bg-white/95 transition active:scale-[0.97] cursor-pointer min-h-[48px]"
           >
-            <app-ui-icon name="clipboard-check" [size]="15" />
-            <span>Nova chamada</span>
+            <app-ui-icon name="clipboard-check" [size]="18" />
+            <span>Fazer chamada</span>
           </button>
         </div>
       </section>
@@ -103,18 +103,18 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
       <!-- Mini Barra de Resumo de Cuidado -->
       <app-ui-card padding="sm">
         <div class="space-y-3">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <span class="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-              <app-ui-icon name="heart" [size]="14" iconClass="text-[#6D5DFB]" />
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              <app-ui-icon name="heart" [size]="16" iconClass="text-[#6D5DFB]" />
               <span>Cuidado pastoral</span>
             </span>
             <button
               type="button"
               (click)="navigateToTab('alertas')"
-              class="text-xs font-bold text-[#6D5DFB] dark:text-indigo-400 inline-flex items-center gap-1 hover:underline cursor-pointer"
+              class="min-h-[48px] px-2 text-xs font-bold text-[#6D5DFB] dark:text-indigo-400 inline-flex items-center gap-1 hover:underline cursor-pointer shrink-0"
             >
               <span>Ver alertas</span>
-              <app-ui-icon name="chevron-right" [size]="14" />
+              <app-ui-icon name="chevron-right" [size]="15" />
             </button>
           </div>
 
@@ -135,52 +135,46 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             }
           </div>
 
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2">
             <button
               type="button"
               (click)="navigateToTab('jovens')"
-              class="p-2.5 rounded-2xl bg-[#22C55E]/10 text-left flex items-center gap-2 transition hover:brightness-95 cursor-pointer"
+              class="p-3 rounded-2xl bg-[#22C55E]/12 text-center flex flex-col items-center justify-center gap-1 min-h-[92px] transition hover:brightness-95 active:scale-[0.98] cursor-pointer"
             >
-              <app-ui-icon name="check-circle-2" [size]="16" iconClass="text-[#22C55E]" />
-              <div class="min-w-0">
-                <div class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
-                  {{ careCounts().verde }}
-                </div>
-                <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate mt-0.5">
-                  {{ careCounts().verde === 1 ? 'verde · Bem' : 'verdes · Bem' }}
-                </div>
+              <app-ui-icon name="check-circle-2" [size]="20" iconClass="text-[#22C55E]" />
+              <div class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
+                {{ careCounts().verde }}
+              </div>
+              <div class="text-xs font-bold text-emerald-800 dark:text-emerald-300 leading-tight break-words">
+                Bem
               </div>
             </button>
 
             <button
               type="button"
               (click)="navigateToTab('alertas')"
-              class="p-2.5 rounded-2xl bg-[#F59E0B]/12 text-left flex items-center gap-2 transition hover:brightness-95 cursor-pointer"
+              class="p-3 rounded-2xl bg-[#F59E0B]/14 text-center flex flex-col items-center justify-center gap-1 min-h-[92px] transition hover:brightness-95 active:scale-[0.98] cursor-pointer"
             >
-              <app-ui-icon name="clock" [size]="16" iconClass="text-[#F59E0B]" />
-              <div class="min-w-0">
-                <div class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
-                  {{ careCounts().amarelo }}
-                </div>
-                <div class="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate mt-0.5">
-                  {{ careCounts().amarelo === 1 ? 'amarelo · Atenção' : 'amarelos · Atenção' }}
-                </div>
+              <app-ui-icon name="clock" [size]="20" iconClass="text-[#F59E0B]" />
+              <div class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
+                {{ careCounts().amarelo }}
+              </div>
+              <div class="text-xs font-bold text-amber-800 dark:text-amber-300 leading-tight break-words">
+                Atenção
               </div>
             </button>
 
             <button
               type="button"
               (click)="navigateToTab('alertas')"
-              class="p-2.5 rounded-2xl bg-[#EF4444]/12 text-left flex items-center gap-2 transition hover:brightness-95 cursor-pointer"
+              class="p-3 rounded-2xl bg-[#EF4444]/14 text-center flex flex-col items-center justify-center gap-1 min-h-[92px] transition hover:brightness-95 active:scale-[0.98] cursor-pointer"
             >
-              <app-ui-icon name="alert-triangle" [size]="16" iconClass="text-[#EF4444]" />
-              <div class="min-w-0">
-                <div class="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
-                  {{ careCounts().vermelho }}
-                </div>
-                <div class="text-[11px] font-bold text-rose-700 dark:text-rose-300 truncate mt-0.5">
-                  {{ careCounts().vermelho === 1 ? 'vermelho · Preocupante' : 'vermelhos · Preocupante' }}
-                </div>
+              <app-ui-icon name="alert-triangle" [size]="20" iconClass="text-[#EF4444]" />
+              <div class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
+                {{ careCounts().vermelho }}
+              </div>
+              <div class="text-xs font-bold text-rose-800 dark:text-rose-300 leading-tight break-words">
+                Preocupante
               </div>
             </button>
           </div>
@@ -190,29 +184,29 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
       <!-- Card Destacado: Precisam de atenção -->
       <app-ui-card padding="md">
         <div class="space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex flex-wrap items-start justify-between gap-2.5">
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
               <div
                 class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
                 [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/12 text-[#EF4444]' : featuredAlerts().length > 0 ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : 'bg-[#22C55E]/12 text-[#22C55E]'"
               >
                 <app-ui-icon [name]="featuredAlerts().length > 0 ? 'bell' : 'check-circle-2'" [size]="19" />
               </div>
-              <div class="min-w-0">
+              <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">
+                  <h2 class="font-display font-bold text-slate-900 dark:text-white text-lg leading-snug">
                     Precisam de atenção
                   </h2>
                   @if (activeAlerts().length > 0) {
                     <span
-                      class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums"
+                      class="px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums"
                       [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/15 text-rose-700 dark:text-rose-300' : 'bg-[#F59E0B]/15 text-amber-800 dark:text-amber-300'"
                     >
                       {{ activeAlerts().length }}
                     </span>
                   }
                 </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p class="text-xs text-slate-600 dark:text-slate-400 break-words mt-0.5">
                   Prioridade por status, faltas seguidas e tempo sem contato
                 </p>
               </div>
@@ -221,56 +215,54 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             <button
               type="button"
               (click)="navigateToTab('alertas')"
-              class="px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#6D5DFB]/15 text-slate-700 dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1 min-h-[38px] transition cursor-pointer shrink-0"
+              class="px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#6D5DFB]/15 text-slate-800 dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1.5 min-h-[48px] transition cursor-pointer shrink-0"
             >
               <span>Ver todos</span>
-              <app-ui-icon name="chevron-right" [size]="14" />
+              <app-ui-icon name="chevron-right" [size]="15" />
             </button>
           </div>
 
           @if (featuredAlerts().length === 0) {
-            <div class="p-4 rounded-2xl bg-[#22C55E]/8 border border-[#22C55E]/20 flex items-center gap-3">
+            <div class="p-4 rounded-2xl bg-[#22C55E]/8 border border-[#22C55E]/20 flex items-start gap-3">
               <div class="w-10 h-10 rounded-xl bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center shrink-0">
                 <app-ui-icon name="check-circle-2" [size]="20" />
               </div>
-              <div>
-                <div class="text-sm font-bold text-slate-900 dark:text-white">Todos os jovens estão bem acompanhados</div>
-                <div class="text-xs text-slate-500 dark:text-slate-400">Nenhum alerta pendente de contato ou faltas no momento.</div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-slate-900 dark:text-white break-words">Todos os jovens estão bem acompanhados</div>
+                <div class="text-xs text-slate-600 dark:text-slate-400 break-words mt-0.5">Nenhum alerta pendente de contato ou faltas no momento.</div>
               </div>
             </div>
           } @else {
             <div class="space-y-3">
               @for (item of featuredAlerts(); track item.youth.id) {
                 <div class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-3">
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0 flex-1">
-                      <div class="relative shrink-0">
-                        <app-ui-avatar
-                          [name]="item.youth.name"
-                          size="md"
-                          [tone]="careAvatarTone(item.summary.effectiveStatus)"
-                        />
-                        <span
-                          class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white dark:ring-[#131A2E]"
-                          [class]="careDotClass(item.summary.effectiveStatus)"
-                        ></span>
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div class="relative shrink-0">
+                      <app-ui-avatar
+                        [name]="item.youth.name"
+                        size="md"
+                        [tone]="careAvatarTone(item.summary.effectiveStatus)"
+                      />
+                      <span
+                        class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white dark:ring-[#131A2E]"
+                        [class]="careDotClass(item.summary.effectiveStatus)"
+                      ></span>
+                    </div>
+
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <span class="block font-bold text-slate-900 dark:text-white text-base leading-snug line-clamp-2 break-words">
+                        {{ item.youth.name }}
+                      </span>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <app-care-status-badge [status]="item.summary.effectiveStatus" [compact]="true" />
+                        @if (item.summary.consecutiveAbsences > 0) {
+                          <span class="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] text-xs font-semibold text-slate-700 dark:text-slate-200">
+                            {{ item.summary.consecutiveAbsences === 1 ? '1 falta seguida' : item.summary.consecutiveAbsences + ' faltas seguidas' }}
+                          </span>
+                        }
                       </div>
-
-                      <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2 flex-wrap">
-                          <span class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ item.youth.name }}</span>
-                          <app-care-status-badge [status]="item.summary.effectiveStatus" [compact]="true" />
-                        </div>
-
-                        <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap mt-0.5 tabular-nums">
-                          <span>{{ formatContactDays(item.summary.daysSinceLastContact) }}</span>
-                          @if (item.summary.consecutiveAbsences > 0) {
-                            <span aria-hidden="true">·</span>
-                            <span class="font-semibold text-slate-700 dark:text-slate-300">
-                              {{ item.summary.consecutiveAbsences === 1 ? '1 falta seguida' : item.summary.consecutiveAbsences + ' faltas seguidas' }}
-                            </span>
-                          }
-                        </div>
+                      <div class="text-xs text-slate-600 dark:text-slate-400 tabular-nums break-words">
+                        {{ formatContactDays(item.summary.daysSinceLastContact) }}
                       </div>
                     </div>
                   </div>
@@ -279,20 +271,20 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                   @if (item.summary.noContactOver14Days || item.summary.redWithoutRecentNote || isYouthBirthdayWeek(item.youth)) {
                     <div class="flex flex-wrap gap-1.5">
                       @if (item.summary.noContactOver14Days) {
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-orange-500/15 text-orange-700 dark:text-orange-300 text-[11px] font-bold">
-                          <app-ui-icon name="phone-call" [size]="11" />
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-500/15 text-orange-800 dark:text-orange-300 text-xs font-bold">
+                          <app-ui-icon name="phone-call" [size]="12" />
                           <span>Sem contato +14d</span>
                         </span>
                       }
                       @if (item.summary.redWithoutRecentNote) {
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-bold">
-                          <app-ui-icon name="file-text" [size]="11" />
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-800 dark:text-rose-300 text-xs font-bold">
+                          <app-ui-icon name="file-text" [size]="12" />
                           <span>Sem anotação recente</span>
                         </span>
                       }
                       @if (isYouthBirthdayWeek(item.youth)) {
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#E8B84A]/20 text-amber-800 dark:text-[#E8B84A] text-[11px] font-bold">
-                          <app-ui-icon name="cake" [size]="11" />
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8B84A]/20 text-amber-900 dark:text-[#E8B84A] text-xs font-bold">
+                          <app-ui-icon name="cake" [size]="12" />
                           <span>Aniv. na semana</span>
                         </span>
                       }
@@ -301,22 +293,22 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
 
                   <!-- Reason restricted to admin & leader -->
                   @if (canEdit() && item.summary.careReason) {
-                    <p class="text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-[#131A2E] rounded-xl px-3 py-2 border border-slate-200/60 dark:border-white/[0.06]">
+                    <p class="text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-[#131A2E] rounded-xl px-3 py-2 border border-slate-200/60 dark:border-white/[0.06] break-words leading-relaxed">
                       <strong class="text-[#6D5DFB] dark:text-indigo-300">Motivo:</strong> {{ item.summary.careReason }}
                     </p>
                   }
 
                   <!-- Suggestion banner when manual status worsens automatically -->
                   @if (canEdit() && item.summary.suggestedStatus) {
-                    <div class="p-2.5 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 min-w-0 truncate">
-                        <app-ui-icon name="alert-triangle" [size]="14" iconClass="text-[#F59E0B] shrink-0" />
-                        <span class="truncate">Sugerimos mudar para {{ statusWord(item.summary.suggestedStatus) }}</span>
+                    <div class="p-3 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 min-w-0 flex-1 break-words">
+                        <app-ui-icon name="alert-triangle" [size]="15" iconClass="text-[#F59E0B] shrink-0" />
+                        <span>Sugerimos mudar para {{ statusWord(item.summary.suggestedStatus) }}</span>
                       </span>
                       <button
                         type="button"
                         (click)="acceptSuggestedCareStatus(item.youth.id)"
-                        class="px-2.5 py-1 rounded-lg bg-[#F59E0B] text-slate-950 text-[11px] font-extrabold shrink-0 cursor-pointer"
+                        class="px-3.5 py-2 min-h-[44px] rounded-xl bg-[#F59E0B] text-slate-950 text-xs font-extrabold shrink-0 cursor-pointer"
                       >
                         Aceitar
                       </button>
@@ -324,15 +316,15 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                   }
 
                   <!-- Actions -->
-                  <div class="flex flex-wrap items-center gap-2">
+                  <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap gap-2">
                     @if (item.youth.whatsapp) {
                       <a
                         [href]="getAlertWhatsAppLink(item)"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="px-3 py-2 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition min-h-[38px]"
+                        class="min-h-[48px] px-3.5 py-2.5 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition"
                       >
-                        <app-ui-icon name="message-circle" [size]="14" />
+                        <app-ui-icon name="message-circle" [size]="16" />
                         <span>WhatsApp</span>
                       </a>
                     }
@@ -341,18 +333,18 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                       <button
                         type="button"
                         (click)="openRegisterContact(item.youth)"
-                        class="px-3 py-2 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 hover:border-emerald-400/50 transition cursor-pointer min-h-[38px]"
+                        class="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-2 hover:border-emerald-400/50 transition cursor-pointer"
                       >
-                        <app-ui-icon name="phone-call" [size]="14" />
+                        <app-ui-icon name="phone-call" [size]="16" />
                         <span>Registrar contato</span>
                       </button>
 
                       <button
                         type="button"
                         (click)="openChangeStatus(item.youth)"
-                        class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-[#6D5DFB]/20 text-[#6D5DFB] dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-95 transition cursor-pointer min-h-[38px]"
+                        class="min-h-[48px] min-[360px]:col-span-2 sm:col-span-1 px-3.5 py-2.5 rounded-xl bg-indigo-50 dark:bg-[#6D5DFB]/20 text-[#6D5DFB] dark:text-indigo-300 text-xs font-bold inline-flex items-center justify-center gap-2 hover:brightness-95 transition cursor-pointer"
                       >
-                        <app-ui-icon name="sliders-horizontal" [size]="14" />
+                        <app-ui-icon name="sliders-horizontal" [size]="16" />
                         <span>Mudar status</span>
                       </button>
                     }
@@ -369,19 +361,19 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         @if (nextEvent(); as ev) {
           @let evStats = getNextEventStats(ev);
           <div class="space-y-3.5">
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-start gap-3 min-w-0">
+            <div class="flex flex-wrap items-start justify-between gap-2.5">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
                 <div class="w-11 h-11 rounded-2xl lj-gradient-primary text-white flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(109,93,251,0.28)]">
                   <app-ui-icon name="map-pin" [size]="20" />
                 </div>
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-400">
+                    <span class="text-xs font-bold uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-400">
                       Próximo evento · {{ ev.event_type }}
                     </span>
                     @if (evStats.daysUntil !== null) {
                       <span
-                        class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums"
+                        class="px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums"
                         [class]="evStats.daysUntil === 0
                           ? 'bg-[#E8B84A] text-[#0A0F1E]'
                           : 'bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300'"
@@ -390,15 +382,15 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                       </span>
                     }
                   </div>
-                  <h2 class="font-display font-extrabold text-slate-900 dark:text-white text-base sm:text-lg truncate mt-0.5">
+                  <h2 class="font-display font-extrabold text-slate-900 dark:text-white text-lg break-words leading-snug mt-0.5">
                     {{ ev.title }}
                   </h2>
-                  <div class="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5 tabular-nums">
+                  <div class="text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 tabular-nums break-words">
                     <span>{{ formatEventDate(ev.event_date) }}@if (ev.start_time) { · {{ ev.start_time }} }</span>
                     @if (ev.location) {
                       <span>· {{ ev.location }}</span>
                     }
-                    <span class="font-semibold text-[#22C55E]">· {{ evStats.confirmedCount }}/{{ evStats.totalInvited }} confirmados</span>
+                    <span class="font-semibold text-emerald-700 dark:text-emerald-400">· {{ evStats.confirmedCount }}/{{ evStats.totalInvited }} confirmados</span>
                   </div>
                 </div>
               </div>
@@ -406,56 +398,56 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
               <button
                 type="button"
                 (click)="navigateToEvents()"
-                class="px-3 py-2 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#6D5DFB]/15 text-slate-700 dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1 min-h-[38px] transition cursor-pointer shrink-0"
+                class="px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#6D5DFB]/15 text-slate-800 dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1.5 min-h-[48px] transition cursor-pointer shrink-0"
               >
                 <span>Ver agenda</span>
-                <app-ui-icon name="chevron-right" [size]="14" />
+                <app-ui-icon name="chevron-right" [size]="15" />
               </button>
             </div>
 
             @if (nextEventAlertText(ev); as alertMsg) {
-              <div class="p-3 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
-                <app-ui-icon name="alert-triangle" [size]="15" iconClass="text-[#F59E0B] shrink-0" />
-                <span class="truncate">{{ alertMsg }}</span>
+              <div class="p-3 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-start gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+                <app-ui-icon name="alert-triangle" [size]="16" iconClass="text-[#F59E0B] shrink-0 mt-0.5" />
+                <span class="break-words">{{ alertMsg }}</span>
               </div>
             }
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-col min-[360px]:flex-row flex-wrap items-stretch min-[360px]:items-center gap-2">
               <button
                 type="button"
                 (click)="sendEventReminder(ev.id)"
-                class="px-3.5 py-2 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer min-h-[38px]"
+                class="min-h-[48px] px-4 py-2.5 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition cursor-pointer flex-1"
               >
-                <app-ui-icon name="send" [size]="14" />
+                <app-ui-icon name="send" [size]="15" />
                 <span>Enviar lembrete</span>
               </button>
               <button
                 type="button"
                 (click)="openEventGuests(ev.id)"
-                class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/70 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer min-h-[38px]"
+                class="min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/70 dark:hover:bg-white/[0.1] text-slate-800 dark:text-slate-100 text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer flex-1"
               >
-                <app-ui-icon name="users" [size]="14" />
+                <app-ui-icon name="users" [size]="15" />
                 <span>Confirmados ({{ evStats.confirmedCount }}/{{ evStats.totalInvited }})</span>
               </button>
             </div>
           </div>
         } @else {
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
               <div class="w-10 h-10 rounded-2xl bg-[#6D5DFB]/12 text-[#6D5DFB] flex items-center justify-center shrink-0">
                 <app-ui-icon name="map-pin" [size]="19" />
               </div>
               <div class="min-w-0">
-                <h2 class="font-display font-bold text-slate-900 dark:text-white text-sm">Próximo evento</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Nenhum evento próximo agendado ainda.</p>
+                <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Próximo evento</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-400 break-words">Nenhum evento próximo agendado ainda.</p>
               </div>
             </div>
             <button
               type="button"
               (click)="navigateToEvents()"
-              class="px-3.5 py-2 rounded-2xl lj-gradient-primary text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer shrink-0 min-h-[38px]"
+              class="min-h-[48px] px-4 py-2.5 rounded-2xl lj-gradient-primary text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs transition cursor-pointer shrink-0"
             >
-              <app-ui-icon name="plus" [size]="14" />
+              <app-ui-icon name="plus" [size]="16" />
               <span>Agendar</span>
             </button>
           </div>
@@ -463,41 +455,41 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
       </app-ui-card>
 
       <!-- Bento Grid Overview -->
-      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <!-- Bento 1: Jovens Ativos (Large 2-col card, Indigo #6D5DFB) -->
         <button
           type="button"
           (click)="navigateToTab('jovens')"
-          class="col-span-2 lj-card lj-card-hover p-5 text-left flex flex-col justify-between gap-4 cursor-pointer group"
+          class="col-span-2 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer group"
         >
           <div class="flex items-start justify-between gap-3">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0">
               <div class="w-11 h-11 rounded-2xl bg-[#6D5DFB]/12 text-[#6D5DFB] flex items-center justify-center shrink-0">
                 <app-ui-icon name="users" [size]="21" />
               </div>
-              <div>
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Jovens ativos</span>
+              <div class="min-w-0">
+                <span class="text-xs font-semibold text-slate-600 dark:text-slate-400">Jovens ativos</span>
                 <div class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5">
                   {{ stats().youthsCount }}
                 </div>
               </div>
             </div>
 
-            <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#6D5DFB] dark:text-indigo-400 group-hover:translate-x-0.5 transition">
+            <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#6D5DFB] dark:text-indigo-400 group-hover:translate-x-0.5 transition shrink-0">
               <span>Ver lista</span>
               <app-ui-icon name="chevron-right" [size]="16" />
             </span>
           </div>
 
-          <div class="flex items-end justify-between gap-4">
-            <div class="text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex items-end justify-between gap-3">
+            <div class="text-xs text-slate-600 dark:text-slate-400 break-words">
               <span>{{ activeGroupsCount() }} {{ activeGroupsCount() === 1 ? 'célula/grupo' : 'células/grupos' }}</span>
               <span class="mx-1.5" aria-hidden="true">·</span>
-              <span class="text-[#22C55E] font-semibold">{{ greenCount() }} assíduos</span>
+              <span class="text-emerald-700 dark:text-[#22C55E] font-semibold">{{ greenCount() }} assíduos</span>
             </div>
 
             <!-- Sparkline SVG -->
-            <svg viewBox="0 0 120 34" class="w-28 h-9 shrink-0 overflow-visible" aria-hidden="true">
+            <svg viewBox="0 0 120 34" class="w-24 sm:w-28 h-9 shrink-0 overflow-visible" aria-hidden="true">
               <defs>
                 <linearGradient id="sparkIndigoGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#6D5DFB" stop-opacity="0.28" />
@@ -514,18 +506,18 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         <button
           type="button"
           (click)="navigateToTab('chamada')"
-          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer"
+          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer min-w-0"
         >
           <div class="flex items-center justify-between gap-2">
             <div class="w-10 h-10 rounded-2xl bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <app-ui-icon name="clipboard-check" [size]="19" />
             </div>
-            <svg viewBox="0 0 80 28" class="w-16 h-7 shrink-0 overflow-visible" aria-hidden="true">
+            <svg viewBox="0 0 80 28" class="w-14 sm:w-16 h-7 shrink-0 overflow-visible" aria-hidden="true">
               <path [attr.d]="attendanceSparkline().line" fill="none" stroke="#0EA5E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </div>
           <div>
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Presença média</span>
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-400 break-words">Presença média</span>
             <div class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5">
               {{ stats().attendanceRate }}<span class="text-xl text-sky-500">%</span>
             </div>
@@ -536,7 +528,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         <button
           type="button"
           (click)="navigateToTab('alertas')"
-          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer"
+          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer min-w-0"
         >
           <div class="flex items-center justify-between gap-2">
             <div
@@ -551,16 +543,16 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             ></span>
           </div>
           <div>
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Em risco</span>
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-400 break-words">Em risco</span>
             <div class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5">
               {{ stats().inRiskCount }}
             </div>
             @if (careCounts().amarelo > 0) {
-              <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums">
+              <div class="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-0.5 tabular-nums break-words">
                 {{ careCounts().amarelo }} em atenção
               </div>
             } @else if (stats().inRiskCount === 0) {
-              <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              <div class="text-xs font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
                 Todos bem
               </div>
             }
@@ -571,7 +563,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         <button
           type="button"
           (click)="navigateToTab('financeiro')"
-          class="col-span-2 lj-card lj-card-hover p-5 text-left flex flex-col justify-between gap-4 cursor-pointer group"
+          class="col-span-2 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer group"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
@@ -579,28 +571,28 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                 <app-ui-icon name="wallet" [size]="21" />
               </div>
               <div class="min-w-0">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saldo em caixa</span>
-                <div class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5 truncate">
+                <span class="text-xs font-semibold text-slate-600 dark:text-slate-400">Saldo em caixa</span>
+                <div class="font-display text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5 break-words">
                   {{ stats().saldoGeral | currency:'BRL':'symbol':'1.0-0' }}
                 </div>
               </div>
             </div>
 
-            <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#22C55E] group-hover:translate-x-0.5 transition shrink-0">
+            <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-[#22C55E] group-hover:translate-x-0.5 transition shrink-0">
               <span>Caixa</span>
               <app-ui-icon name="chevron-right" [size]="16" />
             </span>
           </div>
 
-          <div class="flex items-end justify-between gap-4">
-            <div class="text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex items-end justify-between gap-3">
+            <div class="text-xs text-slate-600 dark:text-slate-400 break-words">
               <span>A receber:</span>
-              <strong class="text-[#F59E0B] tabular-nums ml-1">
+              <strong class="text-amber-700 dark:text-[#F59E0B] tabular-nums ml-1">
                 {{ stats().pendenteReceber | currency:'BRL':'symbol':'1.2-2' }}
               </strong>
             </div>
 
-            <svg viewBox="0 0 120 34" class="w-28 h-9 shrink-0 overflow-visible" aria-hidden="true">
+            <svg viewBox="0 0 120 34" class="w-24 sm:w-28 h-9 shrink-0 overflow-visible" aria-hidden="true">
               <defs>
                 <linearGradient id="sparkEmeraldGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#22C55E" stop-opacity="0.28" />
@@ -617,22 +609,22 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         <button
           type="button"
           (click)="navigateToBirthdays()"
-          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer"
+          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer min-w-0"
         >
           <div class="flex items-center justify-between gap-2">
             <div class="w-10 h-10 rounded-2xl bg-[#E8B84A]/18 text-amber-700 dark:text-[#E8B84A] flex items-center justify-center shrink-0">
               <app-ui-icon name="cake" [size]="19" />
             </div>
             @if (todayBirthdays().length > 0) {
-              <span class="px-2 py-0.5 rounded-full bg-[#E8B84A] text-[#0A0F1E] text-[10px] font-extrabold">Hoje</span>
+              <span class="px-2 py-0.5 rounded-full bg-[#E8B84A] text-[#0A0F1E] text-[11px] font-extrabold">Hoje</span>
             }
           </div>
           <div>
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Aniversariantes</span>
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-400 break-words">Aniversariantes</span>
             <div class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5">
               {{ currentMonthBirthdaysCount() }}
             </div>
-            <div class="text-[11px] text-slate-400 mt-0.5">neste mês</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">neste mês</div>
           </div>
         </button>
 
@@ -640,7 +632,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         <button
           type="button"
           (click)="navigateToTab('pedidos')"
-          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer"
+          class="col-span-1 lj-card lj-card-hover p-4 sm:p-5 text-left flex flex-col justify-between gap-3 cursor-pointer min-w-0"
         >
           <div class="flex items-center justify-between gap-2">
             <div class="w-10 h-10 rounded-2xl bg-orange-500/12 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
@@ -649,11 +641,11 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             <app-ui-icon name="chevron-right" [size]="16" iconClass="text-slate-400" />
           </div>
           <div>
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Pedidos abertos</span>
+            <span class="text-xs font-semibold text-slate-600 dark:text-slate-400 break-words">Pedidos abertos</span>
             <div class="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight mt-0.5">
               {{ stats().ordersSummary.totalOpenOrders }}
             </div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate tabular-nums">
+            <div class="text-xs text-slate-600 dark:text-slate-400 mt-0.5 break-words tabular-nums">
               {{ stats().ordersSummary.faltamPagar }} pagto · {{ stats().ordersSummary.faltamRetirar }} retirada
             </div>
           </div>
@@ -666,36 +658,36 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         <app-ui-card padding="md">
           <div class="space-y-4">
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-10 h-10 rounded-2xl bg-[#E8B84A]/18 text-amber-700 dark:text-[#E8B84A] flex items-center justify-center shrink-0">
                   <app-ui-icon name="cake" [size]="19" />
                 </div>
-                <div>
-                  <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Aniversariantes</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Hoje e próximos dias</p>
+                <div class="min-w-0">
+                  <h2 class="font-display font-bold text-slate-900 dark:text-white text-lg leading-tight">Aniversariantes</h2>
+                  <p class="text-xs text-slate-600 dark:text-slate-400">Hoje e próximos dias</p>
                 </div>
               </div>
               <button
                 type="button"
                 (click)="navigateToBirthdays()"
-                class="px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#E8B84A]/20 text-slate-700 dark:text-[#E8B84A] text-xs font-bold inline-flex items-center gap-1 min-h-[38px] transition cursor-pointer"
+                class="px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#E8B84A]/20 text-slate-800 dark:text-[#E8B84A] text-xs font-bold inline-flex items-center gap-1 min-h-[48px] transition cursor-pointer shrink-0"
               >
                 <span>Ver mês</span>
-                <app-ui-icon name="chevron-right" [size]="14" />
+                <app-ui-icon name="chevron-right" [size]="15" />
               </button>
             </div>
 
             @if (todayBirthdays().length > 0) {
-              <div class="p-4 rounded-2xl bg-amber-50/90 dark:bg-[#1E1B16] border border-[#E8B84A]/45 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
+              <div class="p-4 rounded-2xl bg-amber-50/90 dark:bg-[#1E1B16] border border-[#E8B84A]/45 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
                   <div class="w-10 h-10 rounded-xl bg-[#E8B84A] text-[#0A0F1E] flex items-center justify-center shrink-0">
                     <app-ui-icon name="sparkles" [size]="19" />
                   </div>
-                  <div class="min-w-0">
+                  <div class="min-w-0 flex-1">
                     <div class="text-xs font-extrabold text-amber-900 dark:text-[#E8B84A]">
                       Hoje tem {{ todayBirthdays().length === 1 ? 'aniversário!' : todayBirthdays().length + ' aniversariantes!' }}
                     </div>
-                    <div class="text-xs text-amber-800/80 dark:text-slate-300 truncate">
+                    <div class="text-xs text-amber-900/80 dark:text-slate-200 break-words">
                       {{ getTodayNamesText() }}
                     </div>
                   </div>
@@ -703,7 +695,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                 <button
                   type="button"
                   (click)="navigateToBirthdays()"
-                  class="px-3.5 py-2 rounded-xl bg-[#E8B84A] text-[#0A0F1E] text-xs font-extrabold shrink-0 transition active:scale-[0.97] cursor-pointer min-h-[38px]"
+                  class="min-h-[48px] px-4 py-2.5 rounded-xl bg-[#E8B84A] text-[#0A0F1E] text-xs font-extrabold shrink-0 transition active:scale-[0.97] cursor-pointer"
                 >
                   Parabenizar
                 </button>
@@ -711,7 +703,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             }
 
             @if (homeBirthdayList().length === 0) {
-              <div class="text-center py-6 text-slate-500 dark:text-slate-400 text-xs">
+              <div class="text-center py-6 text-slate-600 dark:text-slate-400 text-sm">
                 Nenhum aniversário cadastrado ainda. Informe as datas de nascimento para acompanhar aqui.
               </div>
             } @else {
@@ -719,7 +711,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                 @for (person of homeBirthdayList(); track person.key) {
                   @let greeted = isGreeted(person);
                   <div
-                    class="flex items-center justify-between p-3 rounded-2xl gap-3 border transition"
+                    class="flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between p-3 rounded-2xl gap-2.5 border transition"
                     [class.bg-amber-50/60]="person.isToday"
                     [class.dark:bg-amber-950/20]="person.isToday"
                     [class.border-[#E8B84A]/40]="person.isToday"
@@ -728,7 +720,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                     [class.border-slate-200/70]="!person.isToday"
                     [class.dark:border-white/[0.06]]="!person.isToday"
                   >
-                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="flex items-start gap-3 min-w-0 flex-1">
                       <app-ui-avatar
                         [name]="person.name"
                         size="sm"
@@ -736,16 +728,16 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                       />
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                          <span class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ person.name }}</span>
+                          <span class="font-bold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2 break-words">{{ person.name }}</span>
                           @if (greeted) {
-                            <span class="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#22C55E]">
+                            <span class="inline-flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-[#22C55E]">
                               <app-ui-icon name="check" [size]="12" />
                               Parabenizado
                             </span>
                           }
                         </div>
-                        <div class="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums mt-0.5">
-                          <span [class.text-amber-700]="person.isToday" [class.dark:text-[#E8B84A]]="person.isToday" [class.font-bold]="person.isToday">
+                        <div class="text-xs text-slate-600 dark:text-slate-400 break-words tabular-nums mt-0.5">
+                          <span [class.text-amber-800]="person.isToday" [class.dark:text-[#E8B84A]]="person.isToday" [class.font-bold]="person.isToday">
                             {{ formatDayMonth(person) }} · {{ getDaysLabel(person) }}
                           </span>
                           @if (person.turningAge !== null) {
@@ -763,9 +755,9 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                         [href]="getBirthdayWhatsAppLink(person)"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="px-3.5 py-2 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition shrink-0 min-h-[40px]"
+                        class="min-h-[48px] px-4 py-2.5 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition shrink-0"
                       >
-                        <app-ui-icon name="message-circle" [size]="15" />
+                        <app-ui-icon name="message-circle" [size]="16" />
                         <span>Parabéns</span>
                       </a>
                     }
@@ -780,21 +772,21 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
         <app-ui-card padding="md">
           <div class="space-y-4">
             <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
                 <div
                   class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
                   [class]="stats().inRiskCount > 0 ? 'bg-[#EF4444]/12 text-[#EF4444]' : youthsInCare().length > 0 ? 'bg-[#F59E0B]/15 text-[#F59E0B]' : 'bg-[#22C55E]/12 text-[#22C55E]'"
                 >
                   <app-ui-icon name="heart" [size]="19" />
                 </div>
-                <div>
-                  <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Quem cuidar hoje</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Acompanhamento pastoral de ausentes</p>
+                <div class="min-w-0">
+                  <h2 class="font-display font-bold text-slate-900 dark:text-white text-lg leading-tight">Quem cuidar hoje</h2>
+                  <p class="text-xs text-slate-600 dark:text-slate-400">Acompanhamento de ausentes</p>
                 </div>
               </div>
               @if (youthsInCare().length > 0) {
                 <span
-                  class="px-2.5 py-1 rounded-xl text-xs font-bold tabular-nums"
+                  class="px-2.5 py-1 rounded-xl text-xs font-bold tabular-nums shrink-0"
                   [class]="stats().inRiskCount > 0 ? 'bg-rose-500/12 text-[#EF4444]' : 'bg-[#F59E0B]/15 text-amber-800 dark:text-amber-300'"
                 >
                   {{ youthsInCare().length }}
@@ -808,13 +800,13 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                   <app-ui-icon name="check-circle-2" [size]="24" />
                 </div>
                 <p class="text-sm font-bold text-slate-900 dark:text-white">Todos ativos e acompanhados</p>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Nenhum jovem em alerta ou risco no momento.</p>
+                <p class="text-xs text-slate-600 dark:text-slate-400">Nenhum jovem em alerta ou risco no momento.</p>
               </div>
             } @else {
-              <div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+              <div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar snap-x snap-mandatory">
                 @for (item of youthsInCare(); track item.youth.id) {
                   <div
-                    class="w-64 shrink-0 rounded-2xl p-4 border flex flex-col justify-between gap-3"
+                    class="w-[260px] shrink-0 snap-start rounded-2xl p-4 border flex flex-col justify-between gap-3"
                     [class.bg-amber-50/70]="item.isBirthdayWeek"
                     [class.dark:bg-[#1E1B16]]="item.isBirthdayWeek"
                     [class.border-[#E8B84A]/50]="item.isBirthdayWeek"
@@ -824,27 +816,23 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                     [class.dark:border-white/[0.06]]="!item.isBirthdayWeek"
                   >
                     <div class="space-y-2.5">
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                          <app-ui-avatar [name]="item.youth.name" size="sm" [tone]="item.isBirthdayWeek ? 'gold' : 'indigo'" />
-                          <div class="min-w-0">
-                            <div class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ item.youth.name }}</div>
-                            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ item.youth.cellGroup }}</div>
-                          </div>
+                      <div class="flex items-start gap-2.5 min-w-0">
+                        <app-ui-avatar [name]="item.youth.name" size="sm" [tone]="item.isBirthdayWeek ? 'gold' : 'indigo'" />
+                        <div class="min-w-0 flex-1">
+                          <div class="font-bold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2 break-words">{{ item.youth.name }}</div>
+                          <div class="text-xs text-slate-600 dark:text-slate-400 break-words mt-0.5">{{ item.youth.cellGroup }}</div>
                         </div>
                       </div>
 
-                      <div class="flex items-center gap-1.5 text-[11px] font-semibold">
+                      <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
                         <app-care-status-badge [status]="item.status" [compact]="true" />
                         @if (item.consecutiveAbsences > 0) {
-                          <span class="text-slate-400" aria-hidden="true">·</span>
                           <span class="text-slate-600 dark:text-slate-300 tabular-nums">
-                            {{ item.consecutiveAbsences === 1 ? '1 falta' : item.consecutiveAbsences + ' faltas' }}
+                            · {{ item.consecutiveAbsences === 1 ? '1 falta' : item.consecutiveAbsences + ' faltas' }}
                           </span>
                         }
                         @if (item.isBirthdayWeek) {
-                          <span class="text-slate-400" aria-hidden="true">·</span>
-                          <span class="text-amber-700 dark:text-[#E8B84A] inline-flex items-center gap-1">
+                          <span class="text-amber-800 dark:text-[#E8B84A] inline-flex items-center gap-1">
                             <app-ui-icon name="cake" [size]="12" />
                             {{ item.isBirthdayToday ? 'Aniv. hoje' : 'Aniv. na semana' }}
                           </span>
@@ -852,7 +840,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                       </div>
 
                       @if (item.isBirthdayWeek) {
-                        <p class="text-[11px] text-amber-800 dark:text-amber-200 leading-snug">
+                        <p class="text-xs text-amber-900 dark:text-amber-200 leading-snug break-words">
                           Dê os parabéns e convide com carinho para o próximo encontro.
                         </p>
                       }
@@ -862,9 +850,9 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                       [href]="getCareWhatsAppLink(item)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="w-full py-2.5 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition min-h-[40px]"
+                      class="w-full py-2.5 px-3 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-xs transition min-h-[48px]"
                     >
-                      <app-ui-icon name="message-circle" [size]="15" />
+                      <app-ui-icon name="message-circle" [size]="16" />
                       <span>{{ item.isBirthdayWeek ? 'Parabenizar e Cuidar' : 'Enviar Mensagem' }}</span>
                     </a>
                   </div>

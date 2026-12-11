@@ -14,13 +14,14 @@ import { UiAvatar } from '../../ui/ui-avatar';
 import { UiButton } from '../../ui/ui-button';
 import { UiLogo } from '../../ui/ui-logo';
 
-export type MoreSubTab = 'eventos' | 'diretoria' | 'dinamicas' | 'aniversariantes' | 'painel' | 'ajustes' | 'equipe' | 'conta';
+export type MoreSubTab = 'hub' | 'eventos' | 'diretoria' | 'dinamicas' | 'aniversariantes' | 'painel' | 'ajustes' | 'equipe' | 'conta';
 
 interface MoreNavItem {
-  id: MoreSubTab;
+  id: Exclude<MoreSubTab, 'hub'>;
   label: string;
+  description: string;
   icon: UiIconName;
-  iconColorClass: string;
+  badgeBgClass: string;
 }
 
 @Component({
@@ -40,65 +41,82 @@ interface MoreNavItem {
     UiLogo
   ],
   template: `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-6">
-      <!-- Module Hub Header -->
-      <div class="space-y-3">
-        <div>
-          <span class="text-xs uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-400 font-bold">
-            Central de Recursos
-          </span>
-          <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Mais Módulos
-          </h1>
-        </div>
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-3 pb-8 space-y-5 min-w-0">
+      @if (subTab() === 'hub') {
+        <!-- Hub Landing Grid -->
+        <div class="space-y-4">
+          <div class="space-y-1">
+            <span class="text-xs uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-400 font-bold">
+              Central de Recursos
+            </span>
+            <h1 class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Mais opções
+            </h1>
+            <p class="text-sm text-slate-600 dark:text-slate-400">
+              Toque no que você deseja abrir agora
+            </p>
+          </div>
 
-        <!-- Horizontal Scrollable Module Navigation -->
-        <div class="flex gap-2 overflow-x-auto pb-1.5 no-scrollbar">
-          @for (item of navItems; track item.id) {
+          <div class="grid grid-cols-2 min-[400px]:grid-cols-3 gap-3">
+            @for (item of navItems; track item.id) {
+              <button
+                type="button"
+                (click)="openSubTab(item.id)"
+                class="lj-card p-4 flex flex-col items-center justify-center text-center gap-2.5 min-h-[124px] hover:-translate-y-0.5 active:scale-[0.97] transition duration-150 cursor-pointer"
+              >
+                <div class="w-13 h-13 rounded-2xl flex items-center justify-center shrink-0" [class]="item.badgeBgClass">
+                  <app-ui-icon [name]="item.icon" [size]="24" />
+                </div>
+                <div class="space-y-0.5 min-w-0 w-full">
+                  <span class="block text-sm font-bold text-slate-900 dark:text-white break-words leading-snug">
+                    {{ item.label }}
+                  </span>
+                  <span class="block text-xs text-slate-500 dark:text-slate-400 break-words leading-tight">
+                    {{ item.description }}
+                  </span>
+                </div>
+              </button>
+            }
+
+            <!-- Pedidos shortcut tile -->
             <button
               type="button"
-              (click)="subTab.set(item.id)"
-              [class.lj-gradient-primary]="subTab() === item.id"
-              [class.text-white]="subTab() === item.id"
-              [class.border-transparent]="subTab() === item.id"
-              [class.shadow-[0_6px_16px_rgba(109,93,251,0.28)]]="subTab() === item.id"
-              [class.bg-white]="subTab() !== item.id"
-              [class.dark:bg-[#131A2E]]="subTab() !== item.id"
-              [class.text-slate-700]="subTab() !== item.id"
-              [class.dark:text-slate-200]="subTab() !== item.id"
-              [class.border-slate-200/80]="subTab() !== item.id"
-              [class.dark:border-white/[0.06]]="subTab() !== item.id"
-              class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border text-xs font-semibold whitespace-nowrap shrink-0 min-h-[44px] transition duration-150 active:scale-[0.97] cursor-pointer"
+              (click)="navigateToModule('pedidos')"
+              class="lj-card p-4 flex flex-col items-center justify-center text-center gap-2.5 min-h-[124px] hover:-translate-y-0.5 active:scale-[0.97] transition duration-150 cursor-pointer"
             >
-              <app-ui-icon
-                [name]="item.icon"
-                [size]="16"
-                [iconClass]="subTab() === item.id ? 'text-white' : item.iconColorClass"
-              />
-              <span>{{ item.label }}</span>
+              <div class="w-13 h-13 rounded-2xl bg-orange-500/15 text-orange-600 dark:text-orange-300 flex items-center justify-center shrink-0">
+                <app-ui-icon name="shopping-bag" [size]="24" />
+              </div>
+              <div class="space-y-0.5 min-w-0 w-full">
+                <span class="block text-sm font-bold text-slate-900 dark:text-white break-words leading-snug">
+                  Pedidos
+                </span>
+                <span class="block text-xs text-slate-500 dark:text-slate-400 break-words leading-tight">
+                  Camisetas e itens
+                </span>
+              </div>
             </button>
-          }
-
-          <!-- Quick Module Shortcuts (Mobile Access to Caixa & Pedidos) -->
-          <button
-            type="button"
-            (click)="navigateToModule('financeiro')"
-            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border border-slate-200/80 dark:border-white/[0.06] bg-white dark:bg-[#131A2E] text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 min-h-[44px] transition hover:border-emerald-500/40 active:scale-[0.97] cursor-pointer"
-          >
-            <app-ui-icon name="wallet" [size]="16" iconClass="text-[#22C55E]" />
-            <span>Caixa</span>
-          </button>
-
-          <button
-            type="button"
-            (click)="navigateToModule('pedidos')"
-            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl border border-slate-200/80 dark:border-white/[0.06] bg-white dark:bg-[#131A2E] text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap shrink-0 min-h-[44px] transition hover:border-orange-500/40 active:scale-[0.97] cursor-pointer"
-          >
-            <app-ui-icon name="shopping-bag" [size]="16" iconClass="text-orange-500" />
-            <span>Pedidos</span>
-          </button>
+          </div>
         </div>
-      </div>
+      } @else {
+        <!-- Inner Module Bar with Clear Back Button -->
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            (click)="backToHub()"
+            class="inline-flex items-center gap-2 px-3.5 min-h-[48px] rounded-2xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-slate-800 dark:text-slate-100 text-sm font-bold shadow-xs transition active:scale-95 cursor-pointer shrink-0"
+          >
+            <app-ui-icon name="arrow-left" [size]="18" />
+            <span>Voltar</span>
+          </button>
+          <div class="min-w-0 flex-1">
+            <span class="block text-xs font-semibold text-[#6D5DFB] dark:text-indigo-400">Mais opções</span>
+            <h1 class="font-display text-xl font-extrabold text-slate-900 dark:text-white break-words leading-tight">
+              {{ currentLabel() }}
+            </h1>
+          </div>
+        </div>
+      }
 
       <!-- Subtab: Eventos e Saídas -->
       @if (subTab() === 'eventos') {
@@ -125,22 +143,22 @@ interface MoreNavItem {
         <app-painel />
       }
 
-      <!-- Subtab: Ajustes (Theme & Pix) -->
+      <!-- Subtab: Configurações (Theme & Pix) -->
       @if (subTab() === 'ajustes') {
         <div class="space-y-5">
           <!-- Theme / Aparência Card -->
-          <div class="lj-card p-5 sm:p-6 space-y-4">
+          <div class="lj-card p-4 sm:p-6 space-y-4">
             <div class="flex items-center gap-3">
               <div class="w-11 h-11 rounded-2xl bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-400 flex items-center justify-center shrink-0">
                 <app-ui-icon name="sun-moon" [size]="20" />
               </div>
-              <div>
-                <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Aparência & Tema</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Escolha o modo de exibição do aplicativo</p>
+              <div class="min-w-0">
+                <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Aparência e Tema</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 break-words">Escolha como o aplicativo aparece na tela</p>
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2.5 pt-1">
+            <div class="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2 pt-1">
               <button
                 type="button"
                 (click)="changeTheme('claro')"
@@ -149,9 +167,9 @@ interface MoreNavItem {
                 [class.shadow-[0_6px_16px_rgba(109,93,251,0.28)]]="themeMode() === 'claro'"
                 [class.bg-slate-100]="themeMode() !== 'claro'"
                 [class.dark:bg-white/[0.04]]="themeMode() !== 'claro'"
-                [class.text-slate-700]="themeMode() !== 'claro'"
-                [class.dark:text-slate-300]="themeMode() !== 'claro'"
-                class="py-3.5 rounded-2xl text-xs font-bold transition flex flex-col items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+                [class.text-slate-800]="themeMode() !== 'claro'"
+                [class.dark:text-slate-200]="themeMode() !== 'claro'"
+                class="min-h-[52px] py-3 px-2 rounded-2xl text-sm font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97]"
               >
                 <app-ui-icon name="sun" [size]="18" />
                 <span>Claro</span>
@@ -165,9 +183,9 @@ interface MoreNavItem {
                 [class.shadow-[0_6px_16px_rgba(109,93,251,0.28)]]="themeMode() === 'escuro'"
                 [class.bg-slate-100]="themeMode() !== 'escuro'"
                 [class.dark:bg-white/[0.04]]="themeMode() !== 'escuro'"
-                [class.text-slate-700]="themeMode() !== 'escuro'"
-                [class.dark:text-slate-300]="themeMode() !== 'escuro'"
-                class="py-3.5 rounded-2xl text-xs font-bold transition flex flex-col items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+                [class.text-slate-800]="themeMode() !== 'escuro'"
+                [class.dark:text-slate-200]="themeMode() !== 'escuro'"
+                class="min-h-[52px] py-3 px-2 rounded-2xl text-sm font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97]"
               >
                 <app-ui-icon name="moon" [size]="18" />
                 <span>Escuro</span>
@@ -181,9 +199,9 @@ interface MoreNavItem {
                 [class.shadow-[0_6px_16px_rgba(109,93,251,0.28)]]="themeMode() === 'automatico'"
                 [class.bg-slate-100]="themeMode() !== 'automatico'"
                 [class.dark:bg-white/[0.04]]="themeMode() !== 'automatico'"
-                [class.text-slate-700]="themeMode() !== 'automatico'"
-                [class.dark:text-slate-300]="themeMode() !== 'automatico'"
-                class="py-3.5 rounded-2xl text-xs font-bold transition flex flex-col items-center gap-1.5 cursor-pointer active:scale-[0.97]"
+                [class.text-slate-800]="themeMode() !== 'automatico'"
+                [class.dark:text-slate-200]="themeMode() !== 'automatico'"
+                class="min-h-[52px] py-3 px-2 rounded-2xl text-sm font-bold transition flex flex-col items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97]"
               >
                 <app-ui-icon name="sun-moon" [size]="18" />
                 <span>Automático</span>
@@ -192,14 +210,14 @@ interface MoreNavItem {
           </div>
 
           <!-- Pix Config Card -->
-          <div class="lj-card p-5 sm:p-6 space-y-4">
+          <div class="lj-card p-4 sm:p-6 space-y-4">
             <div class="flex items-center gap-3">
               <div class="w-11 h-11 rounded-2xl bg-[#E8B84A]/15 text-[#E8B84A] flex items-center justify-center shrink-0">
                 <app-ui-icon name="qr-code" [size]="20" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Chave Pix para Cobranças</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Usada automaticamente nas mensagens de cobrança via WhatsApp</p>
+                <p class="text-sm text-slate-600 dark:text-slate-400 break-words">Usada nas mensagens de cobrança pelo WhatsApp</p>
               </div>
             </div>
 
@@ -228,7 +246,7 @@ interface MoreNavItem {
                 <label for="pixKeyInput" class="lj-field-label">Chave Pix</label>
               </div>
 
-              <div class="flex gap-3 pt-1">
+              <div class="flex flex-col min-[360px]:flex-row gap-2 pt-1">
                 @if (userRole() !== 'viewer') {
                   <app-ui-button
                     type="submit"
@@ -249,14 +267,14 @@ interface MoreNavItem {
 
           @if (userRole() !== 'viewer') {
             <!-- Migration Card -->
-            <div class="lj-card p-5 sm:p-6 space-y-4">
+            <div class="lj-card p-4 sm:p-6 space-y-4">
               <div class="flex items-center gap-3">
                 <div class="w-11 h-11 rounded-2xl bg-[#22C55E]/12 text-[#22C55E] flex items-center justify-center shrink-0">
                   <app-ui-icon name="cloud-upload" [size]="20" />
                 </div>
-                <div>
+                <div class="min-w-0">
                   <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Migrar Dados</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Envie dados locais antigos para a nuvem Supabase</p>
+                  <p class="text-sm text-slate-600 dark:text-slate-400 break-words">Envie dados salvos no aparelho para a nuvem</p>
                 </div>
               </div>
               <app-ui-button
@@ -267,15 +285,15 @@ interface MoreNavItem {
                 [loading]="migrating()"
                 (clicked)="migrateData()"
               >
-                Importar dados do aparelho para a nuvem
+                Importar dados para a nuvem
               </app-ui-button>
             </div>
           }
 
           <!-- Sobre o CuidaJovem -->
-          <div class="lj-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="lj-card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <app-ui-logo variant="full" [size]="34" textSize="md" badge="soft" />
-            <p class="text-xs text-slate-500 dark:text-slate-400">
+            <p class="text-sm text-slate-600 dark:text-slate-400 break-words">
               Cuidar de quem cuida: gestão de jovens, frequência, finanças e eventos.
             </p>
           </div>
@@ -284,24 +302,24 @@ interface MoreNavItem {
 
       <!-- Subtab: Equipe & Convite -->
       @if (subTab() === 'equipe') {
-        <div class="lj-card p-5 sm:p-6 space-y-5">
+        <div class="lj-card p-4 sm:p-6 space-y-5">
           <div class="flex items-center gap-3">
             <div class="w-11 h-11 rounded-2xl bg-[#3B82F6]/12 text-[#3B82F6] flex items-center justify-center shrink-0">
               <app-ui-icon name="users-round" [size]="20" />
             </div>
-            <div>
-              <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Equipe & Convites</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Compartilhe o código para novos líderes entrarem na organização</p>
+            <div class="min-w-0">
+              <h2 class="font-display font-bold text-slate-900 dark:text-white text-base">Equipe e Convites</h2>
+              <p class="text-sm text-slate-600 dark:text-slate-400 break-words">Compartilhe o código para novos líderes entrarem na igreja</p>
             </div>
           </div>
 
-          <div class="p-6 bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] rounded-3xl space-y-3 text-center">
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Código de Convite da Organização</span>
-            <div class="font-display text-3xl font-extrabold font-mono tracking-widest text-[#6D5DFB] dark:text-indigo-400 select-all tabular-nums">
+          <div class="p-5 bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] rounded-3xl space-y-3 text-center">
+            <span class="text-sm font-medium text-slate-600 dark:text-slate-300 block">Código de Convite</span>
+            <div class="font-display text-2xl sm:text-3xl font-extrabold font-mono tracking-widest text-[#6D5DFB] dark:text-indigo-400 select-all tabular-nums break-all">
               {{ currentOrg()?.invite_code || '---' }}
             </div>
             <div class="pt-1 flex justify-center">
-              <app-ui-button variant="primary" size="md" icon="copy" (clicked)="copyInviteCode()">
+              <app-ui-button variant="primary" size="md" icon="copy" [fullWidth]="true" (clicked)="copyInviteCode()">
                 Copiar Código
               </app-ui-button>
             </div>
@@ -313,35 +331,35 @@ interface MoreNavItem {
       @if (subTab() === 'conta') {
         <div class="space-y-5">
           <!-- Profile Summary & Name Card -->
-          <div class="lj-card p-5 sm:p-6 space-y-4">
-            <div class="flex items-center gap-3.5">
+          <div class="lj-card p-4 sm:p-6 space-y-4">
+            <div class="flex items-start gap-3.5 min-w-0">
               <app-ui-avatar [name]="leaderDisplayName()" size="xl" tone="gold" />
-              <div class="min-w-0 flex-1">
-                <h2 class="font-display font-bold text-slate-900 dark:text-white text-lg truncate">{{ leaderDisplayName() }}</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ currentUser()?.email }}</p>
-                <div class="flex items-center gap-2 mt-1.5">
-                  <span class="px-2.5 py-0.5 rounded-full bg-[#E8B84A]/15 text-[#E8B84A] font-bold text-[10px] uppercase tracking-wider">
+              <div class="min-w-0 flex-1 space-y-1">
+                <h2 class="font-display font-bold text-slate-900 dark:text-white text-lg break-words leading-snug">{{ leaderDisplayName() }}</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 break-all">{{ currentUser()?.email }}</p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#E8B84A]/20 text-amber-800 dark:text-[#E8B84A] font-bold text-xs uppercase tracking-wider">
                     {{ userRole() }}
                   </span>
                   @if (currentOrg()) {
-                    <span class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ currentOrg()?.name }}</span>
+                    <span class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ currentOrg()?.name }}</span>
                   }
                 </div>
               </div>
             </div>
 
             @if (accountMessage()) {
-              <div class="p-3.5 bg-emerald-500/10 border border-emerald-500/25 text-[#22C55E] rounded-2xl text-xs font-semibold">
+              <div class="p-3.5 bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 rounded-2xl text-sm font-semibold break-words">
                 {{ accountMessage() }}
               </div>
             }
             @if (accountError()) {
-              <div class="p-3.5 bg-rose-500/10 border border-rose-500/25 text-[#EF4444] rounded-2xl text-xs font-semibold">
+              <div class="p-3.5 bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 rounded-2xl text-sm font-semibold break-words">
                 {{ accountError() }}
               </div>
             }
 
-            <form [formGroup]="profileForm" (submit)="$event.preventDefault(); saveLeaderName()" class="pt-3 border-t border-slate-100 dark:border-white/[0.06] flex flex-col sm:flex-row gap-3">
+            <form [formGroup]="profileForm" (submit)="$event.preventDefault(); saveLeaderName()" class="pt-3 border-t border-slate-100 dark:border-white/[0.06] flex flex-col gap-3">
               <div class="lj-field flex-1">
                 <input
                   id="accountName"
@@ -352,21 +370,21 @@ interface MoreNavItem {
                 />
                 <label for="accountName" class="lj-field-label">Nome do líder</label>
               </div>
-              <app-ui-button type="submit" variant="primary" size="md" [loading]="savingProfile()">
+              <app-ui-button type="submit" variant="primary" size="md" [fullWidth]="true" [loading]="savingProfile()">
                 Salvar Nome
               </app-ui-button>
             </form>
           </div>
 
           <!-- Change Password Card -->
-          <div class="lj-card p-5 sm:p-6 space-y-4">
+          <div class="lj-card p-4 sm:p-6 space-y-4">
             <div class="flex items-center gap-3">
               <div class="w-11 h-11 rounded-2xl bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-400 flex items-center justify-center shrink-0">
                 <app-ui-icon name="key" [size]="20" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <h3 class="font-display font-bold text-slate-900 dark:text-white text-base">Trocar Senha</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Defina uma nova senha de acesso (mínimo 6 caracteres)</p>
+                <p class="text-sm text-slate-600 dark:text-slate-400 break-words">Defina uma nova senha (mínimo 6 caracteres)</p>
               </div>
             </div>
 
@@ -407,7 +425,7 @@ interface MoreNavItem {
           </div>
 
           <!-- Sign Out Card -->
-          <div class="lj-card p-5 sm:p-6">
+          <div class="lj-card p-4 sm:p-6">
             <app-ui-button variant="danger" size="md" icon="log-out" [fullWidth]="true" (clicked)="logout()">
               Sair da Conta
             </app-ui-button>
@@ -423,17 +441,17 @@ export class MoreComponent implements OnInit, OnDestroy {
   private toastService = inject(ToastService);
 
   requestedSubTab = input<{ tab: MoreSubTab; seq: number } | null>(null);
-  subTab = signal<MoreSubTab>('diretoria');
+  subTab = signal<MoreSubTab>('hub');
 
   readonly navItems: MoreNavItem[] = [
-    { id: 'eventos', label: 'Eventos e Saídas', icon: 'map-pin', iconColorClass: 'text-[#6D5DFB]' },
-    { id: 'diretoria', label: 'Diretoria e Equipe', icon: 'briefcase', iconColorClass: 'text-teal-500' },
-    { id: 'dinamicas', label: 'Dinâmicas', icon: 'sparkles', iconColorClass: 'text-pink-500' },
-    { id: 'aniversariantes', label: 'Aniversariantes do mês', icon: 'cake', iconColorClass: 'text-[#E8B84A]' },
-    { id: 'painel', label: 'Painel', icon: 'bar-chart-3', iconColorClass: 'text-violet-500' },
-    { id: 'ajustes', label: 'Ajustes', icon: 'settings', iconColorClass: 'text-[#6D5DFB]' },
-    { id: 'equipe', label: 'Convite', icon: 'users-round', iconColorClass: 'text-[#3B82F6]' },
-    { id: 'conta', label: 'Conta', icon: 'shield', iconColorClass: 'text-[#6D5DFB]' }
+    { id: 'eventos', label: 'Eventos', description: 'Saídas e confirmações', icon: 'map-pin', badgeBgClass: 'bg-[#6D5DFB]/15 text-[#6D5DFB] dark:text-indigo-300' },
+    { id: 'aniversariantes', label: 'Aniversariantes', description: 'Festas do mês', icon: 'cake', badgeBgClass: 'bg-[#E8B84A]/20 text-amber-700 dark:text-[#E8B84A]' },
+    { id: 'diretoria', label: 'Equipe', description: 'Diretoria e cargos', icon: 'briefcase', badgeBgClass: 'bg-teal-500/15 text-teal-600 dark:text-teal-300' },
+    { id: 'dinamicas', label: 'Dinâmicas', description: 'Jogos e quebra-gelos', icon: 'sparkles', badgeBgClass: 'bg-pink-500/15 text-pink-600 dark:text-pink-300' },
+    { id: 'painel', label: 'Painel', description: 'Resumo e gráficos', icon: 'bar-chart-3', badgeBgClass: 'bg-violet-500/15 text-violet-600 dark:text-violet-300' },
+    { id: 'ajustes', label: 'Configurações', description: 'Tema, Pix e dados', icon: 'settings', badgeBgClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-300' },
+    { id: 'equipe', label: 'Convite', description: 'Código da igreja', icon: 'users-round', badgeBgClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-300' },
+    { id: 'conta', label: 'Minha Conta', description: 'Perfil e senha', icon: 'shield', badgeBgClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300' }
   ];
 
   themeMode = this.liderService.themeMode;
@@ -465,7 +483,7 @@ export class MoreComponent implements OnInit, OnDestroy {
 
   private subTabListener = (e: Event) => {
     const detail = (e as CustomEvent).detail as MoreSubTab;
-    if (['eventos', 'diretoria', 'dinamicas', 'aniversariantes', 'painel', 'ajustes', 'equipe', 'conta'].includes(detail)) {
+    if (['hub', 'eventos', 'diretoria', 'dinamicas', 'aniversariantes', 'painel', 'ajustes', 'equipe', 'conta'].includes(detail)) {
       this.subTab.set(detail);
     }
   };
@@ -503,6 +521,24 @@ export class MoreComponent implements OnInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.removeEventListener('navigate-more-subtab', this.subTabListener);
     }
+  }
+
+  openSubTab(tab: Exclude<MoreSubTab, 'hub'>) {
+    this.subTab.set(tab);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  backToHub() {
+    this.subTab.set('hub');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  currentLabel(): string {
+    return this.navItems.find(i => i.id === this.subTab())?.label ?? '';
   }
 
   navigateToModule(tab: 'financeiro' | 'pedidos') {

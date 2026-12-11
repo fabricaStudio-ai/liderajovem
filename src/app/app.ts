@@ -78,7 +78,7 @@ export class App implements OnInit, OnDestroy {
 
   private moreSubTabListener = (e: Event) => {
     const detail = (e as CustomEvent).detail as MoreSubTab;
-    if (['eventos', 'diretoria', 'dinamicas', 'aniversariantes', 'painel', 'ajustes', 'equipe', 'conta'].includes(detail)) {
+    if (['hub', 'eventos', 'diretoria', 'dinamicas', 'aniversariantes', 'painel', 'ajustes', 'equipe', 'conta'].includes(detail)) {
       this.subTabSeq += 1;
       this.requestedMoreSubTab.set({ tab: detail, seq: this.subTabSeq });
       this.currentTab.set('mais');
@@ -128,15 +128,14 @@ export class App implements OnInit, OnDestroy {
   }
 
   selectTab(tab: AppTab) {
-    this.showQuickMenu.set(false);
+    if (tab === 'mais' && this.currentTab() === 'mais') {
+      this.subTabSeq += 1;
+      this.requestedMoreSubTab.set({ tab: 'hub', seq: this.subTabSeq });
+    }
     this.currentTab.set(tab);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }
-
-  toggleQuickMenu() {
-    this.showQuickMenu.update(v => !v);
   }
 
   closeQuickMenu() {
@@ -145,25 +144,5 @@ export class App implements OnInit, OnDestroy {
 
   toggleTheme() {
     this.liderService.setThemeMode(this.isDarkActive() ? 'claro' : 'escuro');
-  }
-
-  quickAction(tab: AppTab) {
-    this.currentTab.set(tab);
-    this.showQuickMenu.set(false);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }
-
-  quickMoreAction(subTab: MoreSubTab, openNewDynamic = false) {
-    this.subTabSeq += 1;
-    this.requestedMoreSubTab.set({ tab: subTab, seq: this.subTabSeq });
-    this.currentTab.set('mais');
-    this.showQuickMenu.set(false);
-    if (openNewDynamic && typeof window !== 'undefined') {
-      setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('open-new-dynamic'));
-      }, 60);
-    }
   }
 }

@@ -12,18 +12,18 @@ import { UiLogo } from '../../ui/ui-logo';
   selector: 'app-auth',
   imports: [CommonModule, ReactiveFormsModule, UiIcon, UiButton, UiLogo],
   template: `
-    <div class="min-h-screen lj-aurora text-slate-900 dark:text-slate-100 flex flex-col justify-between items-center px-4 py-6 sm:py-8 transition-colors duration-200 relative overflow-hidden">
+    <div class="min-h-[100dvh] lj-aurora text-slate-900 dark:text-slate-100 flex flex-col justify-between items-center px-3 sm:px-4 py-5 sm:py-8 transition-colors duration-200 relative overflow-x-hidden max-w-[100vw]">
       <!-- Ambient Aurora Glows (violet, blue & touch of rose) -->
       <div class="pointer-events-none absolute -top-28 -right-20 w-96 h-96 rounded-full bg-[#6D5DFB]/40 blur-3xl"></div>
       <div class="pointer-events-none absolute -bottom-32 -left-24 w-96 h-96 rounded-full bg-[#3B82F6]/35 blur-3xl"></div>
       <div class="pointer-events-none absolute top-1/3 right-1/4 w-72 h-72 rounded-full bg-pink-500/25 blur-3xl"></div>
 
       <!-- Theme toggle top-right -->
-      <div class="w-full max-w-md flex justify-end relative z-10">
+      <div class="w-full max-w-md flex justify-end relative z-10 min-w-0">
         <button
           type="button"
           (click)="toggleTheme()"
-          class="px-3.5 py-2 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition min-h-[40px] cursor-pointer"
+          class="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white shadow-sm flex items-center gap-2 text-xs font-semibold transition min-h-[48px] cursor-pointer"
           title="Alternar tema"
         >
           <app-ui-icon [name]="isDarkActive() ? 'sun' : 'moon'" [size]="16" iconClass="text-[#E8B84A]" />
@@ -32,7 +32,7 @@ import { UiLogo } from '../../ui/ui-logo';
       </div>
 
       <!-- Centered Logo + Card -->
-      <div class="w-full max-w-md my-6 space-y-6 relative z-10">
+      <div class="w-full max-w-md my-4 space-y-5 relative z-10 min-w-0">
         <div class="text-center space-y-2.5 px-2">
           <app-ui-logo
             variant="full"
@@ -47,10 +47,10 @@ import { UiLogo } from '../../ui/ui-logo';
           </p>
         </div>
 
-        <div class="w-full bg-white/95 dark:bg-[#131A2E]/95 backdrop-blur-xl rounded-3xl overflow-hidden shadow-[var(--lj-shadow-float)] border border-white/40 dark:border-white/[0.08] transition-colors duration-200">
+        <div class="w-full bg-white/95 dark:bg-[#131A2E]/95 backdrop-blur-xl rounded-3xl overflow-hidden shadow-[var(--lj-shadow-float)] border border-white/40 dark:border-white/[0.08] transition-colors duration-200 min-w-0">
           <!-- Context Strip -->
-          <div class="px-6 sm:px-7 pt-5 pb-3 border-b border-slate-100 dark:border-white/[0.06] text-center">
-            <p class="text-xs font-semibold text-slate-500 dark:text-slate-300">
+          <div class="px-4 sm:px-7 pt-5 pb-3 border-b border-slate-100 dark:border-white/[0.06] text-center">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-300 break-words">
               @switch (activeGate()) {
                 @case ('missing-secrets') { Conexão CuidaJovem · Configuração do Supabase via Secrets }
                 @case ('org-setup') { Primeiro acesso ao CuidaJovem · Configure sua organização }
@@ -59,25 +59,25 @@ import { UiLogo } from '../../ui/ui-logo';
             </p>
           </div>
 
-          <div class="p-6 sm:p-7 space-y-5">
+          <div class="p-5 sm:p-7 space-y-5">
             <!-- Alerts -->
             @if (errorMessage()) {
-              <div class="p-3.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 rounded-2xl text-xs font-medium flex items-start gap-2.5">
-                <app-ui-icon name="alert-triangle" [size]="16" iconClass="shrink-0 mt-0.5 text-[#EF4444]" />
-                <span>{{ errorMessage() }}</span>
+              <div class="p-3.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 rounded-2xl text-sm font-medium flex items-start gap-2.5">
+                <app-ui-icon name="alert-triangle" [size]="18" iconClass="shrink-0 mt-0.5 text-[#EF4444]" />
+                <span class="break-words min-w-0">{{ errorMessage() }}</span>
               </div>
             }
 
             @if (successMessage()) {
-              <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 rounded-2xl text-xs font-medium flex items-start gap-2.5">
-                <app-ui-icon name="check-circle-2" [size]="16" iconClass="shrink-0 mt-0.5 text-[#22C55E]" />
-                <span>{{ successMessage() }}</span>
+              <div class="p-3.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 rounded-2xl text-sm font-medium flex items-start gap-2.5">
+                <app-ui-icon name="check-circle-2" [size]="18" iconClass="shrink-0 mt-0.5 text-[#22C55E]" />
+                <span class="break-words min-w-0">{{ successMessage() }}</span>
               </div>
             }
 
             <!-- 1) AVISO DE SECRETS NÃO CONFIGURADOS -->
             @if (activeGate() === 'missing-secrets') {
-              <div class="space-y-4 text-xs">
+              <div class="space-y-4 text-sm">
                 <div class="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-[#E8B84A]/25 rounded-2xl text-amber-900 dark:text-amber-200 space-y-2 leading-relaxed">
                   <div class="font-bold flex items-center gap-2 text-sm">
                     <app-ui-icon name="key" [size]="16" iconClass="text-[#E8B84A]" />
@@ -86,11 +86,11 @@ import { UiLogo } from '../../ui/ui-logo';
                   <p>
                     Adicione as credenciais do seu projeto no painel <strong>Secrets</strong> do ambiente:
                   </p>
-                  <ul class="list-disc pl-4 space-y-1 font-mono text-[11px]">
+                  <ul class="list-disc pl-4 space-y-1 font-mono text-xs">
                     <li>SUPABASE_URL</li>
                     <li>SUPABASE_ANON_KEY</li>
                   </ul>
-                  <p class="text-[11px] opacity-80">
+                  <p class="text-xs opacity-80">
                     Também aceita <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_ANON_KEY</code>.
                   </p>
                 </div>
@@ -110,7 +110,7 @@ import { UiLogo } from '../../ui/ui-logo';
             <!-- 2) TELA DE LOGIN / CRIAR CONTA / ESQUECI SENHA -->
             @if (activeGate() === 'auth') {
               @if (authSubMode() === 'login') {
-                <form [formGroup]="loginForm" (submit)="$event.preventDefault(); handleLogin()" class="space-y-4 text-xs">
+                <form [formGroup]="loginForm" (submit)="$event.preventDefault(); handleLogin()" class="space-y-4 text-sm">
                   <div class="lj-field">
                     <input
                       id="loginEmail"
@@ -130,13 +130,13 @@ import { UiLogo } from '../../ui/ui-logo';
                       formControlName="password"
                       autocomplete="current-password"
                       placeholder=" "
-                      class="lj-field-input pr-12"
+                      class="lj-field-input pr-14"
                     />
                     <label for="loginPassword" class="lj-field-label">Senha</label>
                     <button
                       type="button"
                       (click)="showPassword.set(!showPassword())"
-                      class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
+                      class="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
                       aria-label="Mostrar ou ocultar senha"
                     >
                       <app-ui-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="18" />
@@ -144,7 +144,7 @@ import { UiLogo } from '../../ui/ui-logo';
                   </div>
 
                   <div class="flex justify-end">
-                    <button type="button" (click)="switchSubMode('forgot')" class="text-[#6D5DFB] dark:text-indigo-400 font-semibold hover:underline cursor-pointer">
+                    <button type="button" (click)="switchSubMode('forgot')" class="min-h-[44px] px-2 inline-flex items-center text-sm text-[#6D5DFB] dark:text-indigo-400 font-semibold hover:underline cursor-pointer">
                       Esqueci minha senha
                     </button>
                   </div>
@@ -171,7 +171,7 @@ import { UiLogo } from '../../ui/ui-logo';
               }
 
               @if (authSubMode() === 'register') {
-                <form [formGroup]="registerForm" (submit)="$event.preventDefault(); handleRegister()" class="space-y-4 text-xs">
+                <form [formGroup]="registerForm" (submit)="$event.preventDefault(); handleRegister()" class="space-y-4 text-sm">
                   <div class="lj-field">
                     <input
                       id="regName"
@@ -203,13 +203,13 @@ import { UiLogo } from '../../ui/ui-logo';
                       formControlName="password"
                       autocomplete="new-password"
                       placeholder=" "
-                      class="lj-field-input pr-12"
+                      class="lj-field-input pr-14"
                     />
                     <label for="regPassword" class="lj-field-label">Senha (mín. 6 caracteres)</label>
                     <button
                       type="button"
                       (click)="showPassword.set(!showPassword())"
-                      class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
+                      class="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer"
                       aria-label="Mostrar ou ocultar senha"
                     >
                       <app-ui-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="18" />
@@ -226,9 +226,9 @@ import { UiLogo } from '../../ui/ui-logo';
                     {{ loading() ? 'Criando conta...' : 'Criar conta' }}
                   </app-ui-button>
 
-                  <div class="text-center pt-1">
+                  <div class="text-center pt-1 flex items-center justify-center gap-1 flex-wrap">
                     <span class="text-slate-500 dark:text-slate-400">Já tem conta?</span>
-                    <button type="button" (click)="switchSubMode('login')" class="text-[#6D5DFB] dark:text-indigo-400 font-bold ml-1 hover:underline cursor-pointer">
+                    <button type="button" (click)="switchSubMode('login')" class="min-h-[44px] px-2 inline-flex items-center text-[#6D5DFB] dark:text-indigo-400 font-bold hover:underline cursor-pointer">
                       Entrar
                     </button>
                   </div>
@@ -236,7 +236,7 @@ import { UiLogo } from '../../ui/ui-logo';
               }
 
               @if (authSubMode() === 'forgot') {
-                <form [formGroup]="forgotForm" (submit)="$event.preventDefault(); handleForgot()" class="space-y-4 text-xs">
+                <form [formGroup]="forgotForm" (submit)="$event.preventDefault(); handleForgot()" class="space-y-4 text-sm">
                   <div class="lj-field">
                     <input
                       id="forgotEmail"
@@ -260,7 +260,7 @@ import { UiLogo } from '../../ui/ui-logo';
                   </app-ui-button>
 
                   <div class="text-center pt-1">
-                    <button type="button" (click)="switchSubMode('login')" class="text-slate-500 dark:text-slate-400 font-bold hover:underline cursor-pointer">
+                    <button type="button" (click)="switchSubMode('login')" class="min-h-[44px] px-3 inline-flex items-center text-slate-500 dark:text-slate-400 font-bold hover:underline cursor-pointer">
                       Voltar ao login
                     </button>
                   </div>
@@ -270,18 +270,18 @@ import { UiLogo } from '../../ui/ui-logo';
 
             <!-- 3) PRIMEIRO ACESSO: CRIAR OU ENTRAR EM ORGANIZAÇÃO -->
             @if (activeGate() === 'org-setup') {
-              <div class="space-y-4 text-xs">
-                <div class="p-3.5 bg-indigo-50/70 dark:bg-white/[0.04] border border-indigo-200/70 dark:border-white/[0.06] rounded-2xl flex items-center justify-between gap-2">
-                  <div class="min-w-0">
+              <div class="space-y-4 text-sm">
+                <div class="p-3.5 bg-indigo-50/70 dark:bg-white/[0.04] border border-indigo-200/70 dark:border-white/[0.06] rounded-2xl flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="min-w-0 flex-1">
                     <span class="block text-[10px] uppercase tracking-wider font-bold text-[#6D5DFB] dark:text-indigo-300">Conectado como</span>
-                    <span class="font-bold text-slate-900 dark:text-white text-xs truncate block">{{ supabaseService.currentUser()?.email }}</span>
+                    <span class="font-bold text-slate-900 dark:text-white text-sm break-words block">{{ supabaseService.currentUser()?.email }}</span>
                   </div>
                   <button
                     type="button"
                     (click)="handleSignOut()"
-                    class="px-3 py-2 rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200/80 dark:border-white/[0.06] text-rose-600 dark:text-rose-400 font-bold text-[11px] shrink-0 flex items-center gap-1.5 cursor-pointer"
+                    class="px-3.5 py-2 min-h-[48px] rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200/80 dark:border-white/[0.06] text-rose-600 dark:text-rose-400 font-bold text-xs shrink-0 flex items-center gap-1.5 cursor-pointer"
                   >
-                    <app-ui-icon name="log-out" [size]="14" />
+                    <app-ui-icon name="log-out" [size]="15" />
                     <span>Sair</span>
                   </button>
                 </div>
@@ -319,11 +319,11 @@ import { UiLogo } from '../../ui/ui-logo';
                 </div>
 
                 <!-- Choice Tabs -->
-                <div class="grid grid-cols-2 gap-1.5 p-1 bg-[#F6F7FB] dark:bg-[#0A0F1E] rounded-2xl border border-slate-200/70 dark:border-white/[0.06]">
+                <div class="grid grid-cols-1 min-[340px]:grid-cols-2 gap-1.5 p-1 bg-[#F6F7FB] dark:bg-[#0A0F1E] rounded-2xl border border-slate-200/70 dark:border-white/[0.06]">
                   <button
                     type="button"
                     (click)="orgChoice.set('create')"
-                    class="py-2.5 px-3 rounded-xl font-bold transition cursor-pointer"
+                    class="py-2.5 px-3 min-h-[48px] rounded-xl font-bold text-xs transition cursor-pointer"
                     [class]="orgChoice() === 'create'
                       ? 'bg-white dark:bg-[#131A2E] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'"
@@ -333,7 +333,7 @@ import { UiLogo } from '../../ui/ui-logo';
                   <button
                     type="button"
                     (click)="orgChoice.set('join')"
-                    class="py-2.5 px-3 rounded-xl font-bold transition cursor-pointer"
+                    class="py-2.5 px-3 min-h-[48px] rounded-xl font-bold text-xs transition cursor-pointer"
                     [class]="orgChoice() === 'join'
                       ? 'bg-white dark:bg-[#131A2E] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-500 dark:text-slate-400'"

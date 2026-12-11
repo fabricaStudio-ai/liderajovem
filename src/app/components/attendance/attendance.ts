@@ -22,6 +22,7 @@ import { UiButton } from '../../ui/ui-button';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 import { UiChip } from '../../ui/ui-chip';
+import { UiChipBar } from '../../ui/ui-chip-bar';
 import { normalizeWhatsAppDigits } from '../../utils/validation';
 
 type CallRsvpFilter = 'todos' | InviteRsvpStatus;
@@ -44,10 +45,11 @@ interface AttendanceCallRow {
     UiButton,
     UiBottomSheet,
     UiEmptyState,
-    UiChip
+    UiChip,
+    UiChipBar
   ],
   template: `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-5">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 pb-8 space-y-5 min-w-0">
       <!-- Header -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -80,12 +82,12 @@ interface AttendanceCallRow {
               <span class="text-xs uppercase tracking-wider bg-white/20 backdrop-blur-md px-3 py-1 rounded-full font-bold">
                 {{ getMeetingTypeName(curMeeting.type) }}
               </span>
-              <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
                 @if (canEdit()) {
                   <button
                     type="button"
                     (click)="openEditMeetingModal(curMeeting)"
-                    class="text-white/95 hover:text-white text-xs font-bold inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl min-h-[36px] transition cursor-pointer"
+                    class="text-white/95 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-3 py-2 rounded-xl min-h-[44px] transition cursor-pointer"
                   >
                     <app-ui-icon name="pencil" [size]="14" />
                     <span>Editar</span>
@@ -94,7 +96,7 @@ interface AttendanceCallRow {
                 <button
                   type="button"
                   (click)="openDailyDynamicModal()"
-                  class="text-amber-100 hover:text-white text-xs font-bold inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl min-h-[36px] transition cursor-pointer"
+                  class="text-amber-100 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-3 py-2 rounded-xl min-h-[44px] transition cursor-pointer"
                 >
                   <app-ui-icon name="dices" [size]="14" />
                   <span>Dinâmica</span>
@@ -102,7 +104,7 @@ interface AttendanceCallRow {
                 <button
                   type="button"
                   (click)="activeMeeting.set(null)"
-                  class="text-white/90 hover:text-white text-xs font-bold inline-flex items-center gap-1 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl min-h-[36px] transition cursor-pointer"
+                  class="text-white/95 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 px-3 py-2 rounded-xl min-h-[44px] transition cursor-pointer"
                 >
                   <app-ui-icon name="arrow-left" [size]="14" />
                   <span>Voltar</span>
@@ -110,17 +112,17 @@ interface AttendanceCallRow {
               </div>
             </div>
 
-            <h2 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight">{{ curMeeting.name }}</h2>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight break-words">{{ curMeeting.name }}</h2>
             <p class="text-white/85 text-xs mt-1 flex items-center gap-1.5 tabular-nums flex-wrap">
               <app-ui-icon name="calendar" [size]="14" />
               <span>{{ curMeeting.date | date:'dd/MM/yyyy' }}</span>
               @if (linkedEvent(); as linkedEv) {
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/25 backdrop-blur-md text-white text-[11px] font-bold">
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/25 backdrop-blur-md text-white text-[11px] font-bold break-words">
                   📍 Evento vinculado: {{ linkedEv.title }}
                 </span>
               } @else {
                 @for (ev of getEventsForDate(curMeeting.date); track ev.id) {
-                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white text-[11px] font-bold">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md text-white text-[11px] font-bold break-words">
                     📍 {{ ev.title }}@if (ev.start_time) { · {{ ev.start_time }} }
                   </span>
                 }
@@ -138,19 +140,6 @@ interface AttendanceCallRow {
                 <div class="text-xs text-white/85 font-medium mt-0.5">Ausentes</div>
               </div>
             </div>
-
-            @if (canEdit() && callYouthCount() > 0) {
-              <div class="mt-4 flex justify-end">
-                <button
-                  type="button"
-                  (click)="finishAttendance()"
-                  class="px-4 py-2.5 bg-white text-[#0A0F1E] rounded-2xl text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm hover:bg-white/95 transition active:scale-[0.97] cursor-pointer min-h-[40px]"
-                >
-                  <app-ui-icon name="check-circle-2" [size]="16" iconClass="text-[#22C55E]" />
-                  <span>Concluir chamada</span>
-                </button>
-              </div>
-            }
           </div>
 
           <!-- Youth List for Attendance Check -->
@@ -186,30 +175,30 @@ interface AttendanceCallRow {
                     </div>
                     <div class="space-y-1.5">
                       @for (missing of evSummary.confirmedAbsentList; track missing.youth.id) {
-                        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white/90 dark:bg-[#131A2E] border border-amber-500/20 text-xs">
-                          <div class="flex items-center gap-2 min-w-0">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-white/90 dark:bg-[#131A2E] border border-amber-500/20 text-xs">
+                          <div class="flex items-center gap-2.5 min-w-0">
                             <app-ui-avatar [name]="missing.youth.name" size="sm" tone="amber" />
-                            <div class="min-w-0">
-                              <div class="font-bold text-slate-900 dark:text-white truncate">{{ missing.youth.name }}</div>
-                              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ missing.youth.cellGroup || 'Sem grupo' }}</div>
+                            <div class="min-w-0 flex-1">
+                              <div class="font-bold text-slate-900 dark:text-white break-words">{{ missing.youth.name }}</div>
+                              <div class="text-[11px] text-slate-500 dark:text-slate-400 break-words">{{ missing.youth.cellGroup || 'Sem grupo' }}</div>
                             </div>
                           </div>
 
-                          <div class="flex items-center gap-1.5 shrink-0">
+                          <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <a
                               [href]="getCareWhatsAppUrl(missing.youth, ev)"
                               target="_blank"
                               rel="noopener noreferrer"
-                              class="px-2.5 py-1.5 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 transition"
+                              class="flex-1 sm:flex-initial min-h-[48px] px-3 py-2 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition"
                             >
-                              <app-ui-icon name="message-circle" [size]="13" />
+                              <app-ui-icon name="message-circle" [size]="15" />
                               <span>WhatsApp de cuidado</span>
                             </a>
                             @if (canEdit()) {
                               <button
                                 type="button"
                                 (click)="toggleAttendance(curMeeting.id, missing.youth.id, true)"
-                                class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 text-[11px] font-bold hover:bg-[#22C55E]/15 hover:text-[#22C55E] transition cursor-pointer"
+                                class="flex-1 sm:flex-initial min-h-[48px] px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-[#22C55E]/15 hover:text-[#22C55E] transition cursor-pointer"
                               >
                                 Chegou ✓
                               </button>
@@ -223,23 +212,23 @@ interface AttendanceCallRow {
               </div>
 
               <!-- Event RSVP Filter Chips -->
-              <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                <app-ui-chip [active]="callRsvpFilter() === 'todos'" tone="indigo" (clicked)="callRsvpFilter.set('todos')">
+              <app-ui-chip-bar surface="card">
+                <app-ui-chip [active]="callRsvpFilter() === 'todos'" tone="indigo" icon="users" (clicked)="callRsvpFilter.set('todos')">
                   Todos ({{ eventCallCounts().todos }})
                 </app-ui-chip>
-                <app-ui-chip [active]="callRsvpFilter() === 'confirmado'" tone="emerald" (clicked)="callRsvpFilter.set('confirmado')">
+                <app-ui-chip [active]="callRsvpFilter() === 'confirmado'" tone="emerald" icon="check-circle-2" (clicked)="callRsvpFilter.set('confirmado')">
                   Confirmados ({{ eventCallCounts().confirmado }})
                 </app-ui-chip>
-                <app-ui-chip [active]="callRsvpFilter() === 'talvez'" tone="cyan" (clicked)="callRsvpFilter.set('talvez')">
+                <app-ui-chip [active]="callRsvpFilter() === 'talvez'" tone="cyan" icon="help-circle" (clicked)="callRsvpFilter.set('talvez')">
                   Talvez ({{ eventCallCounts().talvez }})
                 </app-ui-chip>
-                <app-ui-chip [active]="callRsvpFilter() === 'convidado'" tone="amber" (clicked)="callRsvpFilter.set('convidado')">
+                <app-ui-chip [active]="callRsvpFilter() === 'convidado'" tone="amber" icon="clock" (clicked)="callRsvpFilter.set('convidado')">
                   Sem resposta ({{ eventCallCounts().convidado }})
                 </app-ui-chip>
-                <app-ui-chip [active]="callRsvpFilter() === 'nao_vai'" tone="rose" (clicked)="callRsvpFilter.set('nao_vai')">
+                <app-ui-chip [active]="callRsvpFilter() === 'nao_vai'" tone="rose" icon="x-circle" (clicked)="callRsvpFilter.set('nao_vai')">
                   Não vão ({{ eventCallCounts().nao_vai }})
                 </app-ui-chip>
-              </div>
+              </app-ui-chip-bar>
             }
 
             @if (displayedCallRows().length === 0) {
@@ -274,12 +263,12 @@ interface AttendanceCallRow {
                 }
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
                 @for (row of displayedCallRows(); track row.youth.id) {
                   @let youth = row.youth;
                   @let isPresent = row.isPresent;
                   <div
-                    class="p-3.5 rounded-2xl border transition flex items-center justify-between gap-2.5"
+                    class="p-3.5 rounded-2xl border transition flex flex-col min-[360px]:flex-row min-[360px]:items-center justify-between gap-3 min-w-0"
                     [class.bg-[#22C55E]/10]="isPresent"
                     [class.border-[#22C55E]/35]="isPresent"
                     [class.bg-slate-50/80]="!isPresent"
@@ -301,9 +290,12 @@ interface AttendanceCallRow {
                         <app-ui-avatar [name]="youth.name" size="md" tone="cyan" [ring]="false" />
                       }
 
-                      <div class="min-w-0 flex-1">
-                        <div class="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-1.5 flex-wrap">
-                          <span class="truncate">{{ youth.name }}</span>
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="font-bold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2 break-words">
+                          {{ youth.name }}
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-xs text-slate-500 dark:text-slate-400 break-words">{{ youth.cellGroup || 'Sem grupo' }}</span>
                           @if (linkedEvent()) {
                             @if (row.rsvpStatus === 'confirmado') {
                               <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold shrink-0">
@@ -334,47 +326,55 @@ interface AttendanceCallRow {
                             </span>
                           }
                         </div>
-                        <div class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ youth.cellGroup || 'Sem grupo' }}</div>
                       </div>
                     </button>
 
-                    <div class="flex items-center gap-1.5 shrink-0">
+                    <div class="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         [disabled]="!canEdit()"
                         (click)="toggleAttendance(curMeeting.id, youth.id, !isPresent)"
-                        class="px-3 py-2 rounded-xl text-xs font-bold transition min-h-[40px] disabled:cursor-default cursor-pointer active:scale-[0.97]"
+                        class="flex-1 min-[360px]:flex-initial px-3.5 py-2.5 rounded-xl text-xs font-bold transition min-h-[48px] inline-flex items-center justify-center gap-1.5 disabled:cursor-default cursor-pointer active:scale-[0.97]"
                         [class.bg-[#22C55E]]="isPresent"
                         [class.text-white]="isPresent"
                         [class.bg-slate-200]="!isPresent"
                         [class.text-slate-700]="!isPresent"
                         [class.dark:bg-white/[0.08]]="!isPresent"
-                        [class.dark:text-slate-300]="!isPresent"
+                        [class.dark:text-slate-200]="!isPresent"
                       >
-                        {{ isPresent ? 'Presente' : 'Ausente' }}
+                        <app-ui-icon [name]="isPresent ? 'check' : 'clock'" [size]="15" />
+                        <span>{{ isPresent ? 'Presente' : 'Ausente' }}</span>
                       </button>
 
                       @if (canEdit()) {
                         <button
                           type="button"
                           (click)="openVoiceModalForYouth(youth)"
-                          class="w-10 h-10 bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-400 rounded-xl flex items-center justify-center hover:bg-[#6D5DFB]/20 transition cursor-pointer"
+                          class="w-12 h-12 min-w-[48px] min-h-[48px] bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-400 rounded-xl flex items-center justify-center hover:bg-[#6D5DFB]/20 transition cursor-pointer"
                           title="Anotar por voz rápida"
                           aria-label="Anotar por voz rápida"
                         >
-                          <app-ui-icon name="mic" [size]="17" />
+                          <app-ui-icon name="mic" [size]="18" />
                         </button>
                       }
                     </div>
                   </div>
                 }
               </div>
+
+              @if (canEdit() && callYouthCount() > 0) {
+                <div class="pt-2">
+                  <app-ui-button variant="emerald" size="lg" icon="check-circle-2" [fullWidth]="true" (clicked)="finishAttendance()">
+                    Concluir chamada ({{ presentCount() }} presentes)
+                  </app-ui-button>
+                </div>
+              }
             }
           </div>
         </div>
       } @else {
         <!-- Meeting History List -->
-        <div class="space-y-3">
+        <div class="space-y-3 min-w-0">
           <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">Histórico de Encontros</div>
 
           @if (meetings().length === 0) {
@@ -387,26 +387,26 @@ interface AttendanceCallRow {
               (ctaClick)="openNewMeetingModal()"
             />
           } @else {
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 min-w-0">
               @for (meeting of meetings(); track meeting.id) {
-                <div class="lj-card lj-card-hover p-4 flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3.5 min-w-0">
+                <div class="lj-card lj-card-hover p-4 flex flex-col gap-3 min-w-0">
+                  <div class="flex items-start gap-3.5 min-w-0">
                     <div class="w-11 h-11 rounded-2xl bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                       <app-ui-icon name="calendar" [size]="20" />
                     </div>
-                    <div class="min-w-0">
-                      <div class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ meeting.name }}</div>
-                      <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 tabular-nums flex-wrap">
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="font-bold text-slate-900 dark:text-white text-base leading-snug break-words">{{ meeting.name }}</div>
+                      <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 tabular-nums flex-wrap">
                         <span class="font-semibold text-sky-600 dark:text-sky-400">{{ getMeetingTypeName(meeting.type) }}</span>
                         <span aria-hidden="true">·</span>
                         <span>{{ meeting.date | date:'dd/MM/yyyy' }}</span>
                         @if (getEventById(meeting.agenda_event_id); as linkedEv) {
-                          <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
+                          <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold break-words">
                             📍 {{ linkedEv.title }}
                           </span>
                         } @else {
                           @for (ev of getEventsForDate(meeting.date); track ev.id) {
-                            <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
+                            <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold break-words">
                               📍 {{ ev.title }}
                             </span>
                           }
@@ -415,34 +415,46 @@ interface AttendanceCallRow {
                     </div>
                   </div>
 
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <app-ui-button variant="primary" size="sm" icon="clipboard-check" (clicked)="selectMeetingForCall(meeting)">
-                      Chamada
-                    </app-ui-button>
+                  <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
+                    <div class="flex-1 min-w-0">
+                      <app-ui-button variant="primary" size="md" icon="clipboard-check" [fullWidth]="true" (clicked)="selectMeetingForCall(meeting)">
+                        Fazer chamada
+                      </app-ui-button>
+                    </div>
                     @if (canEdit()) {
                       <button
                         type="button"
                         (click)="openEditMeetingModal(meeting)"
-                        class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-200 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer shrink-0"
                         title="Editar encontro"
+                        aria-label="Editar encontro"
                       >
-                        <app-ui-icon name="pencil" [size]="16" />
+                        <app-ui-icon name="pencil" [size]="18" />
                       </button>
                     }
                     @if (isAdmin()) {
                       <button
                         type="button"
                         (click)="askDeleteMeeting(meeting)"
-                        class="w-9 h-9 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center transition cursor-pointer"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-[#EF4444] flex items-center justify-center transition cursor-pointer shrink-0"
                         title="Excluir encontro"
+                        aria-label="Excluir encontro"
                       >
-                        <app-ui-icon name="trash-2" [size]="16" />
+                        <app-ui-icon name="trash-2" [size]="18" />
                       </button>
                     }
                   </div>
                 </div>
               }
             </div>
+
+            @if (canEdit()) {
+              <div class="pt-2">
+                <app-ui-button variant="primary" size="lg" icon="plus" [fullWidth]="true" (clicked)="openNewMeetingModal()">
+                  Novo encontro
+                </app-ui-button>
+              </div>
+            }
           }
         </div>
       }
@@ -525,16 +537,16 @@ interface AttendanceCallRow {
                     <button
                       type="button"
                       (click)="addExistingYouthToCall(y)"
-                      class="w-full p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] hover:border-[#6D5DFB]/40 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+                      class="w-full min-h-[48px] p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] hover:border-[#6D5DFB]/40 flex items-center justify-between gap-2 text-left transition cursor-pointer"
                     >
                       <div class="flex items-center gap-2.5 min-w-0">
                         <app-ui-avatar [name]="y.name" size="sm" tone="indigo" />
                         <div class="min-w-0">
-                          <div class="font-bold text-slate-900 dark:text-white truncate">{{ y.name }}</div>
-                          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ y.cellGroup || 'Sem grupo' }}</div>
+                          <div class="font-bold text-slate-900 dark:text-white break-words">{{ y.name }}</div>
+                          <div class="text-[11px] text-slate-500 dark:text-slate-400 break-words">{{ y.cellGroup || 'Sem grupo' }}</div>
                         </div>
                       </div>
-                      <span class="px-2.5 py-1 rounded-xl bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 font-bold shrink-0">
+                      <span class="px-2.5 py-1.5 rounded-xl bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 font-bold shrink-0">
                         + Adicionar
                       </span>
                     </button>
@@ -1052,6 +1064,17 @@ export class AttendanceComponent {
     }
     try {
       await this.liderService.setAttendance(meetingId, youthId, present);
+      const youth = this.allYouths().find(y => y.id === youthId);
+      const firstName = youth ? youth.name.split(' ')[0] : 'Jovem';
+      this.toastService.showWithUndo(
+        present ? `${firstName} marcado como presente` : `${firstName} marcado como ausente`,
+        async () => {
+          await this.liderService.setAttendance(meetingId, youthId, !present);
+          this.toastService.info('Presença desfeita.');
+        },
+        present ? 'success' : 'info',
+        5000
+      );
     } catch (e: unknown) {
       const err = e as { message?: string };
       this.toastService.error(err.message || 'Erro ao atualizar presença.');

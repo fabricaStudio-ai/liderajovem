@@ -12,6 +12,7 @@ import { UiIcon } from '../../ui/ui-icon';
 import { UiAvatar, AvatarTone } from '../../ui/ui-avatar';
 import { UiButton } from '../../ui/ui-button';
 import { UiChip } from '../../ui/ui-chip';
+import { UiChipBar } from '../../ui/ui-chip-bar';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 import { UiSwipeCard } from '../../ui/ui-swipe-card';
@@ -30,6 +31,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
     UiAvatar,
     UiButton,
     UiChip,
+    UiChipBar,
     UiBottomSheet,
     UiEmptyState,
     UiSwipeCard,
@@ -39,7 +41,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
     RegisterContactSheet
   ],
   template: `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-5">
+    <div class="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 pb-8 space-y-5 min-w-0">
       <!-- Module Header -->
       <div class="flex items-center justify-between gap-3">
         <div>
@@ -58,40 +60,36 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
       </div>
 
       <!-- Rounded Search & Horizontal Scroll Chips -->
-      <div class="space-y-3">
+      <div class="space-y-3 min-w-0">
         <div class="relative">
           <app-ui-icon name="search" [size]="18" iconClass="text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             [formControl]="searchControl"
             placeholder="Buscar por nome, célula ou responsável..."
-            class="w-full pl-11 pr-4 py-3.5 bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] rounded-full text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6D5DFB] shadow-[var(--lj-shadow-sm)] transition"
+            class="w-full min-h-[48px] pl-11 pr-4 py-3 bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] rounded-full text-base text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6D5DFB] shadow-[var(--lj-shadow-sm)] transition"
           />
         </div>
 
         <!-- Status de Cuidado Legend Bar & Filter Chips with Counters -->
         @if (!showArchived()) {
-          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] text-[11px] flex-wrap">
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] text-xs flex-wrap">
             <div class="flex items-center gap-3 flex-wrap">
               <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#22C55E]"></span>
-                <app-ui-icon name="check-circle-2" [size]="12" iconClass="text-[#22C55E]" />
                 <span>Bem</span>
               </span>
               <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B]"></span>
-                <app-ui-icon name="clock" [size]="12" iconClass="text-[#F59E0B]" />
                 <span>Atenção</span>
               </span>
               <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span>
-                <app-ui-icon name="alert-triangle" [size]="12" iconClass="text-[#EF4444]" />
                 <span>Preocupante</span>
               </span>
               @if (careCounts().semStatus > 0) {
                 <span class="inline-flex items-center gap-1.5 font-semibold text-slate-500 dark:text-slate-400">
                   <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-                  <app-ui-icon name="help-circle" [size]="12" iconClass="text-slate-400" />
                   <span>Sem status</span>
                 </span>
               }
@@ -100,20 +98,21 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
               type="button"
               (click)="showLegendSheet.set(true)"
               aria-label="Ver legenda completa dos status"
-              class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] text-[#6D5DFB] dark:text-indigo-300 font-bold hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-slate-100 dark:bg-white/[0.06] text-[#6D5DFB] dark:text-indigo-300 font-bold hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer"
             >
-              <app-ui-icon name="info" [size]="13" />
+              <app-ui-icon name="info" [size]="14" />
               <span>Legenda</span>
             </button>
           </div>
 
-          <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <app-ui-chip-bar>
             <app-ui-chip
               [active]="selectedCareFilter() === 'todos'"
               tone="indigo"
+              icon="users"
               (clicked)="selectedCareFilter.set('todos')"
             >
-              Todos status ({{ activeYouths().length }})
+              Todos ({{ activeYouths().length }})
             </app-ui-chip>
 
             <app-ui-chip
@@ -153,13 +152,14 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                 Sem status ({{ careCounts().semStatus }})
               </app-ui-chip>
             }
-          </div>
+          </app-ui-chip-bar>
         }
 
-        <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <app-ui-chip-bar>
           <app-ui-chip
             [active]="selectedGroup() === 'todos'"
             tone="indigo"
+            icon="users-round"
             (clicked)="selectedGroup.set('todos')"
           >
             Todos grupos ({{ baseCount() }})
@@ -171,7 +171,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
               tone="indigo"
               (clicked)="selectedGroup.set(group)"
             >
-              {{ group }}
+              {{ group }} ({{ getGroupCount(group) }})
             </app-ui-chip>
           }
 
@@ -181,9 +181,9 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             icon="archive"
             (clicked)="showArchived.set(!showArchived())"
           >
-            Mostrar arquivados ({{ archivedCount() }})
+            Arquivados ({{ archivedCount() }})
           </app-ui-chip>
-        </div>
+        </app-ui-chip-bar>
       </div>
 
       <!-- List of Youths -->
@@ -197,7 +197,7 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
           (ctaClick)="openAddModal()"
         />
       } @else {
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 min-w-0">
           @for (youth of filteredYouths(); track youth.id) {
             @let isArchived = youth.active === false;
             @let careSummary = getCareSummary(youth.id);
@@ -213,16 +213,17 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
               (swipeLeft)="openEditModal(youth)"
             >
               <div
-                class="lj-card lj-card-hover p-4 space-y-3"
-                [class.opacity-70]="isArchived"
+                class="lj-card lj-card-hover p-4 space-y-3 min-w-0"
+                [class.opacity-75]="isArchived"
               >
-                <div class="flex items-center justify-between gap-3">
+                <!-- Linha 1: Avatar + Nome (até 2 linhas) + Botão de Menu "⋯" -->
+                <div class="flex items-start justify-between gap-2.5 min-w-0">
                   <button
                     type="button"
                     (click)="openDetailModal(youth)"
-                    class="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer group"
+                    class="flex items-start gap-3 min-w-0 flex-1 text-left cursor-pointer group"
                   >
-                    <div class="relative shrink-0">
+                    <div class="relative shrink-0 pt-0.5">
                       <app-ui-avatar
                         [name]="youth.name"
                         size="lg"
@@ -240,123 +241,132 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                       }
                     </div>
 
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#6D5DFB] transition truncate">
-                          {{ youth.name }}
-                        </span>
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                      <h2 class="font-bold text-slate-900 dark:text-white text-base leading-snug group-hover:text-[#6D5DFB] transition line-clamp-2 break-words">
+                        {{ youth.name }}
+                      </h2>
+
+                      <!-- Linha 2: Chips de status, grupo e selo Manual quebrando abaixo do nome -->
+                      <div class="flex items-center gap-1.5 flex-wrap">
                         @if (isArchived) {
-                          <span class="text-[11px] font-bold text-slate-400">· Arquivado</span>
+                          <span class="px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/10 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                            Arquivado
+                          </span>
                         } @else {
                           <app-care-status-badge [status]="careStatus" [compact]="true" />
                         }
-                      </div>
-                      <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate tabular-nums">
-                        <span>{{ youth.cellGroup }}</span>
-                        @if (youth.whatsapp) {
-                          <span class="mx-1.5" aria-hidden="true">·</span>
-                          <span>{{ youth.whatsapp }}</span>
+
+                        @if (youth.cellGroup) {
+                          <span class="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.06] text-[11px] font-semibold text-slate-700 dark:text-slate-200 break-words">
+                            {{ youth.cellGroup }}
+                          </span>
                         }
+
                         @if (canEdit() && !isArchived && careSummary?.statusMode === 'manual') {
-                          <span class="mx-1.5" aria-hidden="true">·</span>
-                          <span class="text-[#6D5DFB] dark:text-indigo-300 font-semibold">Manual</span>
+                          <span class="px-2 py-0.5 rounded-full bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 text-[10px] font-bold">
+                            Manual
+                          </span>
                         }
                       </div>
                     </div>
                   </button>
 
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    @if (isArchived && canEdit()) {
-                      <app-ui-button variant="emerald" size="sm" icon="archive-restore" (clicked)="reactivateYouth(youth)">
-                        Reativar
+                  <button
+                    type="button"
+                    (click)="menuYouth.set(youth)"
+                    class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-600 dark:text-slate-200 flex items-center justify-center shrink-0 transition active:scale-[0.97] cursor-pointer"
+                    title="Mais opções do jovem"
+                    aria-label="Mais opções do jovem"
+                  >
+                    <app-ui-icon name="more-horizontal" [size]="20" />
+                  </button>
+                </div>
+
+                <!-- Linha 3: Motivo e tempo sem contato -->
+                <div class="text-xs text-slate-600 dark:text-slate-300 space-y-1 min-w-0">
+                  @if (canEdit() && !isArchived && careSummary?.careReason) {
+                    <p class="font-medium text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+                      <span class="text-[#6D5DFB] dark:text-indigo-300 font-bold">Motivo:</span> {{ careSummary!.careReason }}
+                    </p>
+                  }
+                  <div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 flex-wrap">
+                    <app-ui-icon name="clock" [size]="13" iconClass="shrink-0" />
+                    <span class="break-words">{{ formatContactDays(careSummary?.daysSinceLastContact ?? null) }}</span>
+                  </div>
+                </div>
+
+                @if (!isArchived && canEdit() && careSummary?.suggestedStatus) {
+                  <div class="p-3 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 min-w-0 flex-1">
+                      <app-ui-icon name="alert-triangle" [size]="14" iconClass="text-[#F59E0B] shrink-0" />
+                      <span class="break-words">Sugerimos mudar para {{ statusWord(careSummary!.suggestedStatus!) }}</span>
+                    </span>
+                    <button
+                      type="button"
+                      (click)="acceptSuggestedStatus(youth.id)"
+                      class="px-3 py-2 min-h-[40px] rounded-xl bg-[#F59E0B] text-slate-950 text-xs font-extrabold shrink-0 cursor-pointer active:scale-[0.97]"
+                    >
+                      Aceitar
+                    </button>
+                  </div>
+                }
+
+                <!-- Ações principais em linha com ícone + rótulo, largura toda e min-h-[48px] -->
+                @if (isArchived) {
+                  @if (canEdit()) {
+                    <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
+                      <app-ui-button variant="emerald" size="md" icon="archive-restore" [fullWidth]="true" (clicked)="reactivateYouth(youth)">
+                        Reativar cadastro
                       </app-ui-button>
-                    } @else if (youth.whatsapp) {
+                    </div>
+                  }
+                } @else {
+                  <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
+                    @if (youth.whatsapp) {
                       <a
                         [href]="getWhatsAppLink(youth)"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="w-10 h-10 bg-[#22C55E]/12 hover:bg-[#22C55E]/20 text-[#22C55E] rounded-2xl flex items-center justify-center transition active:scale-[0.97]"
-                        title="Enviar WhatsApp"
-                        aria-label="Enviar WhatsApp"
+                        class="flex-1 min-w-[100px] min-h-[48px] px-3 py-2 rounded-2xl bg-[#22C55E]/14 hover:bg-[#22C55E]/22 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-2 transition active:scale-[0.97]"
                       >
-                        <app-ui-icon name="message-circle" [size]="18" />
+                        <app-ui-icon name="message-circle" [size]="16" />
+                        <span>WhatsApp</span>
                       </a>
                     }
 
                     @if (canEdit()) {
                       <button
                         type="button"
-                        (click)="openEditModal(youth)"
-                        class="w-10 h-10 bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 rounded-2xl flex items-center justify-center transition active:scale-[0.97] cursor-pointer"
-                        title="Editar jovem"
-                        aria-label="Editar jovem"
+                        (click)="openContactSheet(youth)"
+                        class="flex-1 min-w-[110px] min-h-[48px] px-3 py-2 rounded-2xl bg-[#6D5DFB]/12 hover:bg-[#6D5DFB]/20 text-[#6D5DFB] dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-2 transition active:scale-[0.97] cursor-pointer"
                       >
-                        <app-ui-icon name="pencil" [size]="17" />
+                        <app-ui-icon name="phone-call" [size]="16" />
+                        <span>Registrar contato</span>
                       </button>
-                    }
-                  </div>
-                </div>
 
-                <!-- Card 3-Option Care Status Selector & Suggestion Banner -->
-                @if (!isArchived && canEdit()) {
-                  @if (careSummary?.suggestedStatus) {
-                    <div class="px-3 py-2 rounded-xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 min-w-0 truncate">
-                        <app-ui-icon name="alert-triangle" [size]="13" iconClass="text-[#F59E0B] shrink-0" />
-                        <span class="truncate">Sugerimos mudar para {{ statusWord(careSummary!.suggestedStatus!) }}</span>
-                      </span>
                       <button
                         type="button"
-                        (click)="acceptSuggestedStatus(youth.id)"
-                        class="px-2.5 py-1 rounded-lg bg-[#F59E0B] text-slate-950 text-[10px] font-extrabold shrink-0 cursor-pointer"
+                        (click)="openStatusSheet(youth, careStatus)"
+                        class="flex-1 min-w-[110px] min-h-[48px] px-3 py-2 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-800 dark:text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition active:scale-[0.97] cursor-pointer"
                       >
-                        Aceitar
+                        <app-ui-icon name="heart" [size]="16" />
+                        <span>Mudar status</span>
                       </button>
-                    </div>
-                  }
-
-                  <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100 dark:border-white/[0.06]">
-                    <button
-                      type="button"
-                      (click)="openStatusSheet(youth, 'verde')"
-                      class="py-2 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer min-h-[38px]"
-                      [class]="careStatus === 'verde'
-                        ? 'bg-[#22C55E] text-white shadow-xs'
-                        : 'bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:bg-[#22C55E]/15'"
-                    >
-                      <app-ui-icon name="check-circle-2" [size]="13" [iconClass]="careStatus === 'verde' ? 'text-white' : 'text-[#22C55E]'" />
-                      <span>Bem</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      (click)="openStatusSheet(youth, 'amarelo')"
-                      class="py-2 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer min-h-[38px]"
-                      [class]="careStatus === 'amarelo'
-                        ? 'bg-[#F59E0B] text-slate-950 shadow-xs'
-                        : 'bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:bg-[#F59E0B]/15'"
-                    >
-                      <app-ui-icon name="clock" [size]="13" [iconClass]="careStatus === 'amarelo' ? 'text-slate-950' : 'text-[#F59E0B]'" />
-                      <span>Atenção</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      (click)="openStatusSheet(youth, 'vermelho')"
-                      class="py-2 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer min-h-[38px]"
-                      [class]="careStatus === 'vermelho'
-                        ? 'bg-[#EF4444] text-white shadow-xs'
-                        : 'bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-300 hover:bg-[#EF4444]/15'"
-                    >
-                      <app-ui-icon name="alert-triangle" [size]="13" [iconClass]="careStatus === 'vermelho' ? 'text-white' : 'text-[#EF4444]'" />
-                      <span>Preocupante</span>
-                    </button>
+                    }
                   </div>
                 }
               </div>
             </app-ui-swipe-card>
           }
         </div>
+
+        @if (canEdit()) {
+          <div class="pt-2">
+            <app-ui-button variant="primary" size="lg" icon="user-plus" [fullWidth]="true" (clicked)="openAddModal()">
+              Cadastrar novo jovem
+            </app-ui-button>
+          </div>
+        }
       }
 
       <!-- Add / Edit Bottom Sheet -->
@@ -451,44 +461,44 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                 </div>
               </div>
 
-              <div class="grid grid-cols-3 gap-2">
+              <div class="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2">
                 <button
                   type="button"
                   (click)="selectFormCareStatus('verde')"
-                  class="py-2.5 px-2 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-start"
+                  class="py-3 px-2.5 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[92px] justify-center"
                   [class]="formCareStatus() === 'verde'
                     ? 'bg-[#22C55E] border-[#22C55E] text-white shadow-xs'
                     : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#22C55E]/60'"
                 >
-                  <app-ui-icon name="check-circle-2" [size]="17" [iconClass]="formCareStatus() === 'verde' ? 'text-white' : 'text-[#22C55E]'" />
-                  <span class="text-[11px] font-extrabold">Verde · Bem</span>
-                  <span class="text-[10px] leading-snug opacity-85">frequente e sem preocupações.</span>
+                  <app-ui-icon name="check-circle-2" [size]="18" [iconClass]="formCareStatus() === 'verde' ? 'text-white' : 'text-[#22C55E]'" />
+                  <span class="text-xs font-extrabold leading-tight break-words">Verde · Bem</span>
+                  <span class="text-[11px] leading-snug opacity-85 break-words">frequente e sem preocupações.</span>
                 </button>
 
                 <button
                   type="button"
                   (click)="selectFormCareStatus('amarelo')"
-                  class="py-2.5 px-2 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-start"
+                  class="py-3 px-2.5 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[92px] justify-center"
                   [class]="formCareStatus() === 'amarelo'
                     ? 'bg-[#F59E0B] border-[#F59E0B] text-slate-950 shadow-xs'
                     : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#F59E0B]/60'"
                 >
-                  <app-ui-icon name="clock" [size]="17" [iconClass]="formCareStatus() === 'amarelo' ? 'text-slate-950' : 'text-[#F59E0B]'" />
-                  <span class="text-[11px] font-extrabold">Amarelo · Atenção</span>
-                  <span class="text-[10px] leading-snug opacity-85">faltou ou deu sinais de afastamento, vale um contato.</span>
+                  <app-ui-icon name="clock" [size]="18" [iconClass]="formCareStatus() === 'amarelo' ? 'text-slate-950' : 'text-[#F59E0B]'" />
+                  <span class="text-xs font-extrabold leading-tight break-words">Amarelo · Atenção</span>
+                  <span class="text-[11px] leading-snug opacity-85 break-words">faltou ou deu sinais de afastamento.</span>
                 </button>
 
                 <button
                   type="button"
                   (click)="selectFormCareStatus('vermelho')"
-                  class="py-2.5 px-2 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-start"
+                  class="py-3 px-2.5 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[92px] justify-center"
                   [class]="formCareStatus() === 'vermelho'
                     ? 'bg-[#EF4444] border-[#EF4444] text-white shadow-xs'
                     : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#EF4444]/60'"
                 >
-                  <app-ui-icon name="alert-triangle" [size]="17" [iconClass]="formCareStatus() === 'vermelho' ? 'text-white' : 'text-[#EF4444]'" />
-                  <span class="text-[11px] font-extrabold">Vermelho · Preocupante</span>
-                  <span class="text-[10px] leading-snug opacity-85">ausente há 2+ encontros ou situação delicada, cuidado urgente.</span>
+                  <app-ui-icon name="alert-triangle" [size]="18" [iconClass]="formCareStatus() === 'vermelho' ? 'text-white' : 'text-[#EF4444]'" />
+                  <span class="text-xs font-extrabold leading-tight break-words">Vermelho · Preocupante</span>
+                  <span class="text-[11px] leading-snug opacity-85 break-words">ausente há 2+ encontros ou situação delicada.</span>
                 </button>
               </div>
 
@@ -670,44 +680,44 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
               </div>
 
               @if (canEdit()) {
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2">
                   <button
                     type="button"
                     (click)="openStatusSheet(youth, 'verde')"
-                    class="p-2.5 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-start"
+                    class="p-3 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[92px] justify-center"
                     [class]="detailStatus === 'verde'
                       ? 'bg-[#22C55E] border-[#22C55E] text-white shadow-xs'
                       : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#22C55E]/60'"
                   >
                     <app-ui-icon name="check-circle-2" [size]="19" [iconClass]="detailStatus === 'verde' ? 'text-white' : 'text-[#22C55E]'" />
-                    <span class="font-extrabold text-[11px]">Verde · Bem</span>
-                    <span class="text-[10px] leading-snug opacity-85">frequente e sem preocupações.</span>
+                    <span class="font-extrabold text-xs leading-tight break-words">Verde · Bem</span>
+                    <span class="text-[11px] leading-snug opacity-85 break-words">frequente e sem preocupações.</span>
                   </button>
 
                   <button
                     type="button"
                     (click)="openStatusSheet(youth, 'amarelo')"
-                    class="p-2.5 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-start"
+                    class="p-3 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[92px] justify-center"
                     [class]="detailStatus === 'amarelo'
                       ? 'bg-[#F59E0B] border-[#F59E0B] text-slate-950 shadow-xs'
                       : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#F59E0B]/60'"
                   >
                     <app-ui-icon name="clock" [size]="19" [iconClass]="detailStatus === 'amarelo' ? 'text-slate-950' : 'text-[#F59E0B]'" />
-                    <span class="font-extrabold text-[11px]">Amarelo · Atenção</span>
-                    <span class="text-[10px] leading-snug opacity-85">faltou ou deu sinais de afastamento, vale um contato.</span>
+                    <span class="font-extrabold text-xs leading-tight break-words">Amarelo · Atenção</span>
+                    <span class="text-[11px] leading-snug opacity-85 break-words">faltou ou deu sinais de afastamento.</span>
                   </button>
 
                   <button
                     type="button"
                     (click)="openStatusSheet(youth, 'vermelho')"
-                    class="p-2.5 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-start"
+                    class="p-3 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[92px] justify-center"
                     [class]="detailStatus === 'vermelho'
                       ? 'bg-[#EF4444] border-[#EF4444] text-white shadow-xs'
                       : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#EF4444]/60'"
                   >
                     <app-ui-icon name="alert-triangle" [size]="19" [iconClass]="detailStatus === 'vermelho' ? 'text-white' : 'text-[#EF4444]'" />
-                    <span class="font-extrabold text-[11px]">Vermelho · Preocupante</span>
-                    <span class="text-[10px] leading-snug opacity-85">ausente há 2+ encontros ou situação delicada, cuidado urgente.</span>
+                    <span class="font-extrabold text-xs leading-tight break-words">Vermelho · Preocupante</span>
+                    <span class="text-[11px] leading-snug opacity-85 break-words">ausente há 2+ encontros ou situação delicada.</span>
                   </button>
                 </div>
 
@@ -846,8 +856,8 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
               } @else {
                 @for (item of youthEvs; track item.event.id) {
                   <div class="p-3 bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] rounded-2xl text-xs flex items-center justify-between gap-2 flex-wrap">
-                    <div class="min-w-0">
-                      <div class="font-semibold text-slate-900 dark:text-white truncate">{{ item.event.title }}</div>
+                    <div class="min-w-0 flex-1">
+                      <div class="font-semibold text-slate-900 dark:text-white break-words">{{ item.event.title }}</div>
                       <div class="text-[11px] text-slate-400 tabular-nums">
                         {{ formatEventDate(item.event.event_date) }} · {{ item.event.event_type }}
                         @if (item.event.requires_authorization) {
@@ -949,14 +959,14 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
             }
 
             @if (canEdit()) {
-              <div class="flex gap-2 items-center">
+              <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                 <input
                   type="text"
                   [formControl]="newNoteControl"
                   placeholder="Adicionar nota por texto..."
-                  class="flex-1 px-4 py-3 bg-slate-50 dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 rounded-2xl text-xs focus:outline-none focus:border-[#6D5DFB] text-slate-900 dark:text-white"
+                  class="flex-1 min-w-0 min-h-[48px] px-4 py-3 bg-slate-50 dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 rounded-2xl text-base focus:outline-none focus:border-[#6D5DFB] text-slate-900 dark:text-white"
                 />
-                <app-ui-button variant="primary" size="sm" icon="plus" (clicked)="addTextNote(youth.id)">
+                <app-ui-button variant="primary" size="md" icon="plus" (clicked)="addTextNote(youth.id)">
                   Adicionar
                 </app-ui-button>
               </div>
@@ -972,31 +982,31 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
                     [class.border-[#6D5DFB]]="note.source === 'text'"
                     [class.border-[#EF4444]]="note.source === 'voice'"
                   >
-                    <div class="flex items-center justify-between text-[11px] text-slate-400 gap-2">
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 gap-2 flex-wrap">
                       <span class="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
                         <app-ui-icon [name]="note.source === 'voice' ? 'mic' : 'file-text'" [size]="13" />
                         {{ note.source === 'voice' ? 'Nota por Voz' : 'Nota por Texto' }} · {{ note.date | date:'dd/MM/yyyy' }}
                       </span>
                       <div class="flex items-center gap-3">
                         @if (canEdit()) {
-                          <button type="button" (click)="startEditNote(note)" class="text-[#6D5DFB] dark:text-indigo-400 hover:underline font-semibold cursor-pointer">Editar</button>
+                          <button type="button" (click)="startEditNote(note)" class="min-h-[36px] px-2 text-[#6D5DFB] dark:text-indigo-400 hover:underline font-semibold cursor-pointer">Editar</button>
                         }
                         @if (isAdmin()) {
-                          <button type="button" (click)="requestDeleteNote(youth.id, note)" class="text-[#EF4444] hover:underline font-semibold cursor-pointer">Excluir</button>
+                          <button type="button" (click)="requestDeleteNote(youth.id, note)" class="min-h-[36px] px-2 text-[#EF4444] hover:underline font-semibold cursor-pointer">Excluir</button>
                         }
                       </div>
                     </div>
 
                     @if (editingNoteId() === note.id) {
                       <div class="space-y-2 pt-1">
-                        <textarea [formControl]="editNoteControl" rows="2" class="w-full p-2.5 bg-white dark:bg-[#0A0F1E] border border-[#6D5DFB] rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none"></textarea>
+                        <textarea [formControl]="editNoteControl" rows="2" class="w-full p-3 bg-white dark:bg-[#0A0F1E] border border-[#6D5DFB] rounded-xl text-base text-slate-900 dark:text-white focus:outline-none"></textarea>
                         <div class="flex justify-end gap-2">
                           <app-ui-button variant="secondary" size="sm" (clicked)="editingNoteId.set(null)">Cancelar</app-ui-button>
                           <app-ui-button variant="primary" size="sm" (clicked)="saveEditNote(youth.id, note.id)">Salvar</app-ui-button>
                         </div>
                       </div>
                     } @else {
-                      <p class="text-slate-800 dark:text-slate-200 leading-relaxed">{{ note.text }}</p>
+                      <p class="text-slate-800 dark:text-slate-200 leading-relaxed break-words">{{ note.text }}</p>
                     }
                   </div>
                 }
@@ -1150,6 +1160,64 @@ import { RegisterContactSheet } from '../care/register-contact-sheet';
       @if (showLegendSheet()) {
         <app-care-status-legend-sheet (closed)="showLegendSheet.set(false)" />
       }
+
+      <!-- Menu rápido do card do jovem (⋯) -->
+      @if (menuYouth(); as mYouth) {
+        @let mArchived = mYouth.active === false;
+        <app-ui-bottom-sheet
+          [title]="mYouth.name"
+          [subtitle]="mYouth.cellGroup || 'Opções do jovem'"
+          size="sm"
+          [zIndex]="65"
+          (closed)="menuYouth.set(null)"
+        >
+          <div class="space-y-2">
+            <app-ui-button
+              variant="secondary"
+              size="md"
+              icon="eye"
+              [fullWidth]="true"
+              (clicked)="menuYouth.set(null); openDetailModal(mYouth)"
+            >
+              Ver ficha completa
+            </app-ui-button>
+
+            @if (canEdit()) {
+              <app-ui-button
+                variant="secondary"
+                size="md"
+                icon="pencil"
+                [fullWidth]="true"
+                (clicked)="menuYouth.set(null); openEditModal(mYouth)"
+              >
+                Editar cadastro
+              </app-ui-button>
+
+              <app-ui-button
+                variant="gold"
+                size="md"
+                [icon]="mArchived ? 'archive-restore' : 'archive'"
+                [fullWidth]="true"
+                (clicked)="menuYouth.set(null); requestArchiveYouth(mYouth)"
+              >
+                {{ mArchived ? 'Reativar cadastro' : 'Arquivar cadastro' }}
+              </app-ui-button>
+            }
+
+            @if (isAdmin()) {
+              <app-ui-button
+                variant="danger"
+                size="md"
+                icon="trash-2"
+                [fullWidth]="true"
+                (clicked)="menuYouth.set(null); requestPermanentDelete(mYouth)"
+              >
+                Excluir definitivamente
+              </app-ui-button>
+            }
+          </div>
+        </app-ui-bottom-sheet>
+      }
     </div>
   `,
 })
@@ -1198,6 +1266,7 @@ export class YouthComponent {
   deleteNameConfirmControl = new FormControl('', { nonNullable: true });
   deleteConfirmValue = signal('');
   confirmDeleteNote = signal<{ youthId: string; note: Note } | null>(null);
+  menuYouth = signal<Youth | null>(null);
 
   youthForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -1241,6 +1310,11 @@ export class YouthComponent {
     const set = new Set(source.map(y => y.cellGroup).filter(Boolean));
     return Array.from(set);
   });
+
+  getGroupCount(group: string): number {
+    const source = this.showArchived() ? this.youths() : this.activeYouths();
+    return source.filter(y => y.cellGroup === group).length;
+  }
 
   filteredYouths = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
@@ -1656,7 +1730,15 @@ export class YouthComponent {
   async reactivateYouth(youth: Youth) {
     try {
       await this.liderService.archiveYouth(youth.id, true);
-      this.toastService.success('Cadastro reativado!');
+      this.toastService.showWithUndo(
+        `${youth.name.split(' ')[0]} reativado!`,
+        async () => {
+          await this.liderService.archiveYouth(youth.id, false);
+          this.toastService.info('Reativação desfeita.');
+        },
+        'success',
+        5000
+      );
     } catch (e: unknown) {
       const err = e as { message?: string };
       this.toastService.error(err.message || 'Erro ao reativar cadastro.');
@@ -1675,7 +1757,20 @@ export class YouthComponent {
         this.selectedYouth.set(updated);
       }
       this.confirmArchiveTarget.set(null);
-      this.toastService.success(nextActive ? 'Jovem reativado!' : 'Jovem arquivado!');
+      const firstName = target.name.split(' ')[0];
+      this.toastService.showWithUndo(
+        nextActive ? `${firstName} reativado!` : `${firstName} arquivado!`,
+        async () => {
+          await this.liderService.archiveYouth(target.id, !nextActive);
+          const reverted = this.liderService.youths().find(y => y.id === target.id);
+          if (reverted && this.selectedYouth()?.id === target.id) {
+            this.selectedYouth.set(reverted);
+          }
+          this.toastService.info('Ação desfeita.');
+        },
+        'info',
+        5000
+      );
     } catch (e: unknown) {
       const err = e as { message?: string };
       this.saveError.set(err.message || 'Erro ao atualizar status.');

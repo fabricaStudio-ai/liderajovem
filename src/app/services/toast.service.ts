@@ -6,6 +6,8 @@ export interface ToastMessage {
   id: number;
   text: string;
   type: ToastType;
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 @Injectable({
@@ -16,10 +18,21 @@ export class ToastService {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private seq = 0;
 
-  show(text: string, type: ToastType = 'success', durationMs = 3400) {
+  show(
+    text: string,
+    type: ToastType = 'success',
+    durationMs = 3400,
+    action?: { label: string; onAction: () => void }
+  ) {
     this.seq += 1;
     const id = this.seq;
-    this.toast.set({ id, text, type });
+    this.toast.set({
+      id,
+      text,
+      type,
+      actionLabel: action?.label,
+      onAction: action?.onAction
+    });
     if (this.timer) {
       clearTimeout(this.timer);
     }
@@ -28,6 +41,13 @@ export class ToastService {
         this.toast.set(null);
       }
     }, durationMs);
+  }
+
+  showWithUndo(text: string, onUndo: () => void, type: ToastType = 'info', durationMs = 5000) {
+    this.show(text, type, durationMs, {
+      label: 'Desfazer',
+      onAction: onUndo
+    });
   }
 
   success(text: string) {

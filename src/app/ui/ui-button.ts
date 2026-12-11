@@ -39,14 +39,14 @@ export class UiButton {
 
   btnClass = computed(() => {
     const base =
-      'inline-flex items-center justify-center gap-1.5 font-semibold text-center leading-tight min-w-0 max-w-full rounded-2xl transition duration-150 active:scale-[0.97] disabled:opacity-55 disabled:pointer-events-none cursor-pointer';
+      'inline-flex items-center justify-center gap-2 font-semibold text-center leading-tight min-w-0 max-w-full rounded-2xl transition duration-150 active:scale-[0.97] disabled:opacity-55 disabled:pointer-events-none cursor-pointer';
     const width = this.fullWidth() ? 'w-full' : '';
     const sizing =
       this.size() === 'sm'
-        ? 'px-3 py-2 text-xs min-h-[40px]'
+        ? 'px-3.5 py-2.5 text-[13px] min-h-[48px]'
         : this.size() === 'lg'
-          ? 'px-5 py-3.5 text-sm min-h-[52px]'
-          : 'px-3.5 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm min-h-[44px] sm:min-h-[48px]';
+          ? 'px-5 py-3.5 text-base min-h-[52px]'
+          : 'px-4 py-3 text-sm min-h-[48px]';
 
     let style = '';
     switch (this.variant()) {

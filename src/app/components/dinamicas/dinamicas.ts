@@ -7,6 +7,7 @@ import { ToastService } from '../../services/toast.service';
 import { UiIcon } from '../../ui/ui-icon';
 import { UiButton } from '../../ui/ui-button';
 import { UiChip } from '../../ui/ui-chip';
+import { UiChipBar } from '../../ui/ui-chip-bar';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 
@@ -19,14 +20,15 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
     UiIcon,
     UiButton,
     UiChip,
+    UiChipBar,
     UiBottomSheet,
     UiEmptyState
   ],
   template: `
-    <div class="space-y-5">
+    <div class="space-y-5 min-w-0">
       <!-- Header -->
-      <div class="flex items-center justify-between gap-3">
-        <div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
           <span class="text-xs uppercase tracking-wider text-pink-500 font-bold">
             Biblioteca de Encontros
           </span>
@@ -35,7 +37,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
           </h2>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           @if (filteredDynamics().length > 0) {
             <app-ui-button variant="primary" size="md" icon="dices" (clicked)="drawDynamic()">
               Sortear
@@ -49,7 +51,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
               icon="plus"
               (clicked)="openNewDynamicModal()"
             >
-              <span class="hidden sm:inline">Nova</span>
+              Nova
             </app-ui-button>
           }
         </div>
@@ -120,8 +122,8 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
         }
         <!-- Horizontal Filter Chips -->
         <div class="space-y-2.5">
-          <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            <app-ui-chip [active]="categoryFilter() === 'todas'" tone="pink" (clicked)="categoryFilter.set('todas')">
+          <app-ui-chip-bar>
+            <app-ui-chip [active]="categoryFilter() === 'todas'" tone="pink" icon="sparkles" (clicked)="categoryFilter.set('todas')">
               Todas ({{ dynamics().length }})
             </app-ui-chip>
 
@@ -130,9 +132,9 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                 {{ cat }}
               </app-ui-chip>
             }
-          </div>
+          </app-ui-chip-bar>
 
-          <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <app-ui-chip-bar>
             <app-ui-chip
               [active]="onlyFavorites()"
               tone="rose"
@@ -142,7 +144,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
               Favoritas
             </app-ui-chip>
 
-            <app-ui-chip [active]="durationFilter() === 'todas'" tone="indigo" (clicked)="durationFilter.set('todas')">
+            <app-ui-chip [active]="durationFilter() === 'todas'" tone="indigo" icon="clock" (clicked)="durationFilter.set('todas')">
               Qualquer duração
             </app-ui-chip>
 
@@ -157,7 +159,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
             <app-ui-chip [active]="durationFilter() === 'long'" tone="indigo" (clicked)="durationFilter.set('long')">
               20+ min
             </app-ui-chip>
-          </div>
+          </app-ui-chip-bar>
         </div>
 
         <!-- Dynamics Cards Grid -->
@@ -183,29 +185,29 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                     <span class="inline-block text-[11px] font-bold uppercase tracking-wider mb-1" [class]="getCategoryTextClass(dyn.category)">
                       {{ dyn.category }}
                     </span>
-                    <h3 class="font-display font-bold text-slate-900 dark:text-white text-base leading-snug">{{ dyn.title }}</h3>
+                    <h3 class="font-display font-bold text-slate-900 dark:text-white text-base leading-snug break-words">{{ dyn.title }}</h3>
                   </button>
 
-                  <div class="flex items-center gap-0.5 shrink-0">
+                  <div class="flex items-center gap-1.5 shrink-0">
                     @if (canEdit()) {
                       <button
                         type="button"
                         (click)="openEditDynamicModal(dyn)"
                         aria-label="Editar dinâmica"
-                        class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-[#6D5DFB] hover:bg-indigo-500/10 transition cursor-pointer"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center text-slate-400 hover:text-[#6D5DFB] hover:bg-indigo-500/10 transition cursor-pointer"
                         title="Editar dinâmica"
                       >
-                        <app-ui-icon name="pencil" [size]="15" />
+                        <app-ui-icon name="pencil" [size]="17" />
                       </button>
                       <button
                         type="button"
                         (click)="toggleFavorite(dyn.id)"
-                        class="w-9 h-9 rounded-xl flex items-center justify-center transition cursor-pointer active:scale-90"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl flex items-center justify-center transition cursor-pointer active:scale-90"
                         [class.text-pink-500]="dyn.is_favorite"
                         [class.text-slate-400]="!dyn.is_favorite"
                         [attr.aria-label]="dyn.is_favorite ? 'Remover dos favoritos' : 'Favoritar'"
                       >
-                        <app-ui-icon name="heart" [size]="18" [filled]="dyn.is_favorite" />
+                        <app-ui-icon name="heart" [size]="20" [filled]="dyn.is_favorite" />
                       </button>
                     } @else if (dyn.is_favorite) {
                       <span class="text-pink-500 shrink-0 p-1">
@@ -246,6 +248,17 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                   </div>
                 </button>
               </div>
+            }
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <app-ui-button variant="primary" size="lg" icon="dices" [fullWidth]="true" (clicked)="drawDynamic()">
+              Sortear dinâmica
+            </app-ui-button>
+            @if (canEdit()) {
+              <app-ui-button variant="outline" size="lg" icon="plus" [fullWidth]="true" (clicked)="openNewDynamicModal()">
+                Nova Dinâmica
+              </app-ui-button>
             }
           </div>
         }
@@ -293,7 +306,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
             </div>
 
             <!-- Stats Row: Última vez usada & Média -->
-            <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="grid grid-cols-1 min-[340px]:grid-cols-2 gap-3 text-xs">
               <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06]">
                 <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Última vez usada</span>
                 <span class="font-bold text-slate-900 dark:text-white mt-0.5 block tabular-nums">
@@ -473,7 +486,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
                     type="button"
                     (click)="setRating(star)"
                     [attr.aria-label]="star + ' estrelas'"
-                    class="flex-1 py-3 rounded-2xl border transition flex items-center justify-center cursor-pointer active:scale-95"
+                    class="flex-1 min-h-[48px] py-3 rounded-2xl border transition flex items-center justify-center cursor-pointer active:scale-95"
                     [class.bg-amber-500/15]="useForm.controls.rating.value >= star"
                     [class.border-[#E8B84A]]="useForm.controls.rating.value >= star"
                     [class.text-[#E8B84A]]="useForm.controls.rating.value >= star"
@@ -527,7 +540,7 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
               <label for="dynTitle" class="lj-field-label">Título *</label>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <div class="lj-field">
                 <select id="dynCat" formControlName="category" class="lj-field-input">
                   @for (cat of categories; track cat) {
@@ -570,8 +583,8 @@ import { UiEmptyState } from '../../ui/ui-empty-state';
               <label for="dynSteps" class="lj-field-label">Passo a passo (1 passo por linha) *</label>
             </div>
 
-            <label class="flex items-center gap-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-xs">
-              <input type="checkbox" formControlName="is_favorite" class="w-4 h-4 accent-pink-500" />
+            <label class="flex items-center gap-2.5 p-3.5 min-h-[48px] rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-sm">
+              <input type="checkbox" formControlName="is_favorite" class="w-5 h-5 accent-pink-500 shrink-0" />
               <span class="font-semibold text-slate-700 dark:text-slate-200">Marcar como favorita</span>
             </label>
           </form>

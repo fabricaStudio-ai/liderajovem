@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ToastService } from '../services/toast.service';
+import { ToastMessage, ToastService } from '../services/toast.service';
 import { UiIcon } from './ui-icon';
 
 @Component({
@@ -8,11 +8,11 @@ import { UiIcon } from './ui-icon';
   imports: [UiIcon],
   template: `
     @if (toastService.toast(); as t) {
-      <div class="fixed top-4 pt-safe left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md pointer-events-none">
+      <div class="fixed top-3 pt-safe left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-1.5rem)] max-w-md pointer-events-none">
         <div
           role="status"
           aria-live="polite"
-          class="pointer-events-auto lj-sheet-enter rounded-2xl px-4 py-3.5 shadow-[var(--lj-shadow-float)] border backdrop-blur-xl flex items-center gap-3 text-xs font-semibold"
+          class="pointer-events-auto lj-sheet-enter rounded-2xl px-3.5 py-3 shadow-[var(--lj-shadow-float)] border backdrop-blur-xl flex items-center gap-2.5 text-sm font-semibold"
           [class]="t.type === 'error'
             ? 'bg-red-600/95 text-white border-red-400/50'
             : t.type === 'warning'
@@ -27,12 +27,21 @@ import { UiIcon } from './ui-icon';
               [size]="18"
             />
           </div>
-          <span class="flex-1 leading-snug">{{ t.text }}</span>
+          <span class="flex-1 min-w-0 leading-snug break-words">{{ t.text }}</span>
+          @if (t.actionLabel && t.onAction) {
+            <button
+              type="button"
+              (click)="triggerAction(t)"
+              class="shrink-0 min-h-[40px] px-3 rounded-xl bg-white/20 hover:bg-white/30 font-extrabold text-xs uppercase tracking-wide transition active:scale-95 cursor-pointer"
+            >
+              {{ t.actionLabel }}
+            </button>
+          }
           <button
             type="button"
             (click)="toastService.clear()"
             aria-label="Fechar aviso"
-            class="w-8 h-8 rounded-xl hover:bg-white/15 flex items-center justify-center shrink-0 transition cursor-pointer"
+            class="w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center shrink-0 transition cursor-pointer"
           >
             <app-ui-icon name="x" [size]="16" />
           </button>
@@ -43,4 +52,10 @@ import { UiIcon } from './ui-icon';
 })
 export class UiToast {
   toastService = inject(ToastService);
+
+  triggerAction(t: ToastMessage) {
+    const fn = t.onAction;
+    this.toastService.clear();
+    fn?.();
+  }
 }

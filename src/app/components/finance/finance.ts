@@ -36,10 +36,10 @@ interface PaymentEditTarget {
     UiEmptyState
   ],
   template: `
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-4 pb-8 space-y-6">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-8 space-y-5 min-w-0">
       <!-- Module Header -->
-      <div class="flex items-center justify-between gap-3">
-        <div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
           <span class="text-xs uppercase tracking-wider text-[#22C55E] dark:text-emerald-400 font-bold">
             Módulo Financeiro
           </span>
@@ -116,16 +116,16 @@ interface PaymentEditTarget {
               @let evStats = getEventStats(ev.id);
               <div class="lj-card lj-card-hover p-5 space-y-4 flex flex-col justify-between">
                 <div class="space-y-4">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
+                  <div class="flex flex-col min-[380px]:flex-row min-[380px]:items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
                       <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
                         <app-ui-icon name="calendar" [size]="12" />
                         <span>{{ ev.date | date:'dd/MM/yyyy' }}</span>
                       </span>
-                      <h3 class="font-display font-bold text-slate-900 dark:text-white text-lg mt-2 truncate">{{ ev.name }}</h3>
+                      <h3 class="font-display font-bold text-slate-900 dark:text-white text-lg mt-2 break-words line-clamp-2 leading-snug">{{ ev.name }}</h3>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <app-ui-button variant="outline" size="sm" icon="eye" (clicked)="openEventDetail(ev)">
+                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                      <app-ui-button variant="outline" size="md" icon="eye" (clicked)="openEventDetail(ev)">
                         Gerenciar
                       </app-ui-button>
                       @if (canEdit()) {
@@ -133,10 +133,10 @@ interface PaymentEditTarget {
                           type="button"
                           (click)="openEditEventModal(ev)"
                           aria-label="Editar evento"
-                          class="w-10 h-10 rounded-2xl hover:bg-indigo-500/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition active:scale-95 cursor-pointer"
+                          class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl hover:bg-indigo-500/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition active:scale-95 cursor-pointer"
                           title="Editar evento"
                         >
-                          <app-ui-icon name="pencil" [size]="16" />
+                          <app-ui-icon name="pencil" [size]="17" />
                         </button>
                       }
                       @if (isAdmin()) {
@@ -144,26 +144,26 @@ interface PaymentEditTarget {
                           type="button"
                           (click)="askDeleteEvent(ev)"
                           aria-label="Excluir evento"
-                          class="w-10 h-10 rounded-2xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center transition active:scale-95 cursor-pointer"
+                          class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center transition active:scale-95 cursor-pointer"
                           title="Excluir evento"
                         >
-                          <app-ui-icon name="trash-2" [size]="16" />
+                          <app-ui-icon name="trash-2" [size]="17" />
                         </button>
                       }
                     </div>
                   </div>
 
                   <!-- Progress & Balances -->
-                  <div class="grid grid-cols-3 gap-2 py-3 px-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] text-center text-xs">
-                    <div>
+                  <div class="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2 py-3 px-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] text-center text-xs">
+                    <div class="min-w-0">
                       <span class="text-slate-400 block text-[10px] font-semibold uppercase tracking-wider">Entradas</span>
                       <span class="font-bold text-[#22C55E] tabular-nums mt-0.5 block">{{ evStats.entradas | currency:'BRL':'symbol':'1.2-2' }}</span>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                       <span class="text-slate-400 block text-[10px] font-semibold uppercase tracking-wider">Saídas</span>
                       <span class="font-bold text-[#EF4444] tabular-nums mt-0.5 block">{{ evStats.saidas | currency:'BRL':'symbol':'1.2-2' }}</span>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                       <span class="text-slate-400 block text-[10px] font-semibold uppercase tracking-wider">Saldo</span>
                       <span class="font-bold text-slate-900 dark:text-white tabular-nums mt-0.5 block">{{ evStats.saldo | currency:'BRL':'symbol':'1.2-2' }}</span>
                     </div>
@@ -195,6 +195,14 @@ interface PaymentEditTarget {
               </div>
             }
           </div>
+
+          @if (canEdit()) {
+            <div class="pt-2">
+              <app-ui-button variant="emerald" size="lg" icon="wallet" [fullWidth]="true" (clicked)="openNewEventModal()">
+                Novo Evento Financeiro
+              </app-ui-button>
+            </div>
+          }
         }
       </div>
 
@@ -217,14 +225,14 @@ interface PaymentEditTarget {
 
           <div class="space-y-4">
             <!-- Subtabs inside Event Sheet -->
-            <div class="flex bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl">
+            <div class="flex gap-1.5 bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl">
               <button
                 type="button"
                 (click)="eventTab.set('cobrancas')"
                 [class.bg-white]="eventTab() === 'cobrancas'"
                 [class.dark:bg-[#1A2440]]="eventTab() === 'cobrancas'"
                 [class.shadow-sm]="eventTab() === 'cobrancas'"
-                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+                class="flex-1 min-h-[48px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-800 dark:text-white cursor-pointer"
               >
                 Cobranças (R$ {{ curEv.perPersonAmount }})
               </button>
@@ -234,7 +242,7 @@ interface PaymentEditTarget {
                 [class.bg-white]="eventTab() === 'caixa'"
                 [class.dark:bg-[#1A2440]]="eventTab() === 'caixa'"
                 [class.shadow-sm]="eventTab() === 'caixa'"
-                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+                class="flex-1 min-h-[48px] py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition text-slate-800 dark:text-white cursor-pointer"
               >
                 Entradas & Saídas
               </button>
@@ -256,8 +264,8 @@ interface PaymentEditTarget {
                       @let youth = getYouth(youthId);
                       @let payment = getYouthPayment(curEv.id, youthId);
                       @if (youth) {
-                        <div class="p-3.5 bg-slate-50 dark:bg-white/[0.03] rounded-2xl border border-slate-200/70 dark:border-white/[0.06] flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-3 min-w-0">
+                        <div class="p-3.5 bg-slate-50 dark:bg-white/[0.03] rounded-2xl border border-slate-200/70 dark:border-white/[0.06] flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-3">
+                          <div class="flex items-center gap-3 min-w-0 flex-1">
                             <div class="relative shrink-0">
                               <app-ui-avatar
                                 [name]="youth.name"
@@ -271,9 +279,9 @@ interface PaymentEditTarget {
                                 [class.bg-[#EF4444]]="payment.status === 'pendente'"
                               ></span>
                             </div>
-                            <div class="min-w-0">
-                              <div class="font-semibold text-slate-900 dark:text-white text-sm truncate">{{ youth.name }}</div>
-                              <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                            <div class="min-w-0 flex-1">
+                              <div class="font-semibold text-slate-900 dark:text-white text-sm break-words line-clamp-2">{{ youth.name }}</div>
+                              <div class="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
                                 Pago: <strong class="text-slate-800 dark:text-slate-200">{{ payment.paidAmount | currency:'BRL':'symbol':'1.2-2' }}</strong>
                                 @if (payment.paidAmount < curEv.perPersonAmount) {
                                   <span class="text-[#EF4444] ml-1">(Falta: {{ (curEv.perPersonAmount - payment.paidAmount) | currency:'BRL':'symbol':'1.2-2' }})</span>
@@ -282,19 +290,19 @@ interface PaymentEditTarget {
                             </div>
                           </div>
 
-                          <div class="flex items-center gap-1.5 shrink-0">
+                          <div class="flex items-center gap-2 shrink-0 flex-wrap">
                             @if (canEdit()) {
-                              <app-ui-button variant="emerald" size="sm" (clicked)="quickPay(curEv, youth)">
+                              <app-ui-button variant="emerald" size="md" (clicked)="quickPay(curEv, youth)">
                                 Pagar
                               </app-ui-button>
                               <button
                                 type="button"
                                 (click)="openEditPaymentModal(curEv, youth, payment.paidAmount)"
                                 aria-label="Editar valor pago"
-                                class="w-9 h-9 rounded-xl bg-white dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.06] text-slate-500 dark:text-slate-300 hover:text-[#6D5DFB] flex items-center justify-center transition active:scale-95 cursor-pointer"
+                                class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-xl bg-white dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.06] text-slate-500 dark:text-slate-300 hover:text-[#6D5DFB] flex items-center justify-center transition active:scale-95 cursor-pointer"
                                 title="Editar valor pago"
                               >
-                                <app-ui-icon name="pencil" [size]="15" />
+                                <app-ui-icon name="pencil" [size]="17" />
                               </button>
                             }
                             <a
@@ -302,10 +310,10 @@ interface PaymentEditTarget {
                               target="_blank"
                               rel="noopener noreferrer"
                               aria-label="Cobrar no WhatsApp"
-                              class="w-9 h-9 bg-[#22C55E]/12 text-[#22C55E] rounded-xl flex items-center justify-center hover:bg-[#22C55E]/20 transition active:scale-95"
+                              class="w-12 h-12 min-w-[48px] min-h-[48px] bg-[#22C55E]/12 text-[#22C55E] rounded-xl flex items-center justify-center hover:bg-[#22C55E]/20 transition active:scale-95"
                               title="Cobrar no WhatsApp"
                             >
-                              <app-ui-icon name="message-circle" [size]="16" />
+                              <app-ui-icon name="message-circle" [size]="18" />
                             </a>
                           </div>
                         </div>
@@ -334,10 +342,10 @@ interface PaymentEditTarget {
                     <p class="text-center py-8 text-slate-400 text-xs">Nenhum lançamento registrado neste evento.</p>
                   } @else {
                     @for (tx of txs; track tx.id) {
-                      <div class="p-3.5 bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] rounded-2xl flex items-center justify-between gap-2 text-xs">
-                        <div class="flex items-center gap-3 min-w-0">
+                      <div class="p-3.5 bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] rounded-2xl flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-2.5 text-xs">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
                           <div
-                            class="w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 text-sm"
+                            class="w-10 h-10 rounded-xl flex items-center justify-center font-bold shrink-0 text-sm"
                             [class.bg-emerald-500/15]="tx.type === 'entrada'"
                             [class.text-[#22C55E]]="tx.type === 'entrada'"
                             [class.bg-rose-500/15]="tx.type === 'saida'"
@@ -345,12 +353,12 @@ interface PaymentEditTarget {
                           >
                             {{ tx.type === 'entrada' ? '+' : '−' }}
                           </div>
-                          <div class="min-w-0">
-                            <div class="font-semibold text-slate-900 dark:text-white truncate text-sm">{{ tx.description }}</div>
-                            <div class="text-[11px] text-slate-400">{{ tx.date | date:'dd/MM' }} · {{ tx.category }} · {{ tx.paymentMethod }}</div>
+                          <div class="min-w-0 flex-1">
+                            <div class="font-semibold text-slate-900 dark:text-white break-words text-sm">{{ tx.description }}</div>
+                            <div class="text-xs text-slate-400 break-words">{{ tx.date | date:'dd/MM' }} · {{ tx.category }} · {{ tx.paymentMethod }}</div>
                           </div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex items-center justify-end gap-2 shrink-0">
                           <span class="font-extrabold tabular-nums mr-1 text-sm" [class.text-[#22C55E]]="tx.type === 'entrada'" [class.text-[#EF4444]]="tx.type === 'saida'">
                             {{ tx.type === 'entrada' ? '+' : '-' }}{{ tx.amount | currency:'BRL':'symbol':'1.2-2' }}
                           </span>
@@ -359,10 +367,10 @@ interface PaymentEditTarget {
                               type="button"
                               (click)="openEditTxModal(tx)"
                               aria-label="Editar lançamento"
-                              class="w-8 h-8 rounded-xl hover:bg-indigo-500/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer"
+                              class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl hover:bg-indigo-500/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer"
                               title="Editar lançamento"
                             >
-                              <app-ui-icon name="pencil" [size]="15" />
+                              <app-ui-icon name="pencil" [size]="16" />
                             </button>
                           }
                           @if (isAdmin()) {
@@ -370,10 +378,10 @@ interface PaymentEditTarget {
                               type="button"
                               (click)="askDeleteTx(tx)"
                               aria-label="Excluir lançamento"
-                              class="w-8 h-8 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                              class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
                               title="Excluir lançamento"
                             >
-                              <app-ui-icon name="trash-2" [size]="15" />
+                              <app-ui-icon name="trash-2" [size]="16" />
                             </button>
                           }
                         </div>
@@ -402,7 +410,7 @@ interface PaymentEditTarget {
               <label for="evName" class="lj-field-label">Nome do Evento *</label>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <div class="lj-field">
                 <input id="evDate" type="date" formControlName="date" class="lj-field-input" />
                 <label for="evDate" class="lj-field-label">Data *</label>
@@ -420,24 +428,24 @@ interface PaymentEditTarget {
 
             <!-- Participants Selection -->
             <div class="space-y-2">
-              <div class="flex items-center justify-between text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span class="font-semibold text-slate-600 dark:text-slate-300">Participantes ({{ selectedParticipantIds().length }})</span>
                 <div class="flex gap-3">
-                  <button type="button" (click)="selectAllActiveParticipants()" class="font-bold text-[#6D5DFB] dark:text-indigo-400 hover:underline cursor-pointer">Todos ativos</button>
-                  <button type="button" (click)="selectedParticipantIds.set([])" class="font-bold text-slate-400 hover:underline cursor-pointer">Limpar</button>
+                  <button type="button" (click)="selectAllActiveParticipants()" class="min-h-[40px] font-bold text-[#6D5DFB] dark:text-indigo-400 hover:underline cursor-pointer">Todos ativos</button>
+                  <button type="button" (click)="selectedParticipantIds.set([])" class="min-h-[40px] font-bold text-slate-400 hover:underline cursor-pointer">Limpar</button>
                 </div>
               </div>
-              <div class="max-h-40 overflow-y-auto space-y-1.5 p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06]">
+              <div class="max-h-44 overflow-y-auto space-y-1.5 p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06]">
                 @for (y of activeYouths(); track y.id) {
-                  <label class="flex items-center gap-2.5 p-2 rounded-xl hover:bg-white dark:hover:bg-white/[0.06] cursor-pointer text-xs">
+                  <label class="flex items-center gap-2.5 p-2.5 min-h-[48px] rounded-xl hover:bg-white dark:hover:bg-white/[0.06] cursor-pointer text-sm">
                     <input
                       type="checkbox"
                       [checked]="isParticipantSelected(y.id)"
                       (change)="toggleParticipant(y.id)"
-                      class="w-4 h-4 accent-[#22C55E]"
+                      class="w-5 h-5 accent-[#22C55E] shrink-0"
                     />
-                    <span class="text-slate-800 dark:text-white font-medium truncate">{{ y.name }}</span>
-                    <span class="text-[11px] text-slate-400 ml-auto shrink-0">{{ y.cellGroup }}</span>
+                    <span class="text-slate-800 dark:text-white font-medium break-words flex-1 min-w-0">{{ y.name }}</span>
+                    <span class="text-xs text-slate-400 ml-auto shrink-0">{{ y.cellGroup }}</span>
                   </label>
                 }
               </div>
@@ -471,7 +479,7 @@ interface PaymentEditTarget {
           (closed)="closeTxModal()"
         >
           <form [formGroup]="txForm" (submit)="$event.preventDefault(); saveTx()" class="space-y-4">
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <div class="lj-field">
                 <select id="txType" formControlName="type" class="lj-field-input">
                   <option value="entrada">Entrada (Receita)</option>
@@ -490,7 +498,7 @@ interface PaymentEditTarget {
               <label for="txDesc" class="lj-field-label">Descrição *</label>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <div class="lj-field">
                 <select id="txCat" formControlName="category" class="lj-field-input">
                   <option value="alimentacao">Alimentação</option>
@@ -551,7 +559,7 @@ interface PaymentEditTarget {
                 <button
                   type="button"
                   (click)="paymentAmountControl.setValue(target.event.perPersonAmount)"
-                  class="text-[11px] font-bold text-[#22C55E] hover:underline cursor-pointer"
+                  class="min-h-[44px] inline-flex items-center text-xs font-bold text-[#22C55E] hover:underline cursor-pointer"
                 >
                   Preencher valor integral
                 </button>
@@ -586,7 +594,7 @@ interface PaymentEditTarget {
 
             @if (isAdmin() && !confirmingPaymentDelete()) {
               <div class="text-center pt-1">
-                <button type="button" (click)="confirmingPaymentDelete.set(true)" class="text-[11px] text-[#EF4444] hover:underline font-semibold cursor-pointer">
+                <button type="button" (click)="confirmingPaymentDelete.set(true)" class="min-h-[44px] inline-flex items-center text-xs text-[#EF4444] hover:underline font-semibold cursor-pointer">
                   Remover cobrança
                 </button>
               </div>
@@ -675,7 +683,7 @@ interface PaymentEditTarget {
             readonly
             rows="7"
             [value]="shareTextModal()!"
-            class="w-full p-3.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-xs text-slate-900 dark:text-white leading-relaxed"
+            class="w-full p-3.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-base text-slate-900 dark:text-white leading-relaxed"
           ></textarea>
 
           <div sheet-footer>

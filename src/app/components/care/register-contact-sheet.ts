@@ -29,11 +29,11 @@ const QUICK_CONTACT_NOTES = [
       [zIndex]="70"
       (closed)="closed.emit()"
     >
-      <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06]">
+      <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] min-w-0">
         <app-ui-avatar [name]="youth().name" size="md" tone="emerald" />
         <div class="min-w-0 flex-1">
-          <div class="font-bold text-sm text-slate-900 dark:text-white truncate">{{ youth().name }}</div>
-          <div class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ lastContactLabel() }}</div>
+          <div class="font-bold text-sm text-slate-900 dark:text-white break-words leading-snug">{{ youth().name }}</div>
+          <div class="text-xs text-slate-600 dark:text-slate-400 break-words mt-0.5">{{ lastContactLabel() }}</div>
         </div>
       </div>
 

@@ -81,11 +81,11 @@ export const CARE_STATUS_LEGEND: readonly CareStatusLegendItem[] = [
               <app-ui-icon [name]="item.icon" [size]="18" [iconClass]="item.iconClass" />
             </div>
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" [class]="item.dotClass"></span>
-                <span class="text-sm font-extrabold">{{ item.colorName }} · {{ item.label }}</span>
+                <span class="text-sm font-extrabold break-words">{{ item.colorName }} · {{ item.label }}</span>
               </div>
-              <p class="text-xs mt-1 leading-relaxed opacity-90">
+              <p class="text-sm mt-1 leading-relaxed opacity-90 break-words">
                 {{ item.fullDescription }}
               </p>
             </div>

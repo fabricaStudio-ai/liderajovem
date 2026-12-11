@@ -25,25 +25,25 @@ import { UiButton } from '../../ui/ui-button';
     UiButton
   ],
   template: `
-    <div class="min-h-screen bg-[#F6F7FB] dark:bg-[#0A0F1E] text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-[#6D5DFB] selection:text-white transition-colors duration-200 relative overflow-x-hidden">
+    <div class="min-h-[100dvh] bg-[#F6F7FB] dark:bg-[#0A0F1E] text-slate-900 dark:text-slate-100 flex flex-col font-sans selection:bg-[#6D5DFB] selection:text-white transition-colors duration-200 relative overflow-x-hidden max-w-[100vw]">
       <!-- Ambient Aurora Top Glow -->
       <div class="pointer-events-none fixed inset-x-0 top-0 h-72 bg-gradient-to-b from-[#6D5DFB]/14 via-[#A855F7]/8 to-transparent dark:from-[#6D5DFB]/22 dark:via-[#A855F7]/10"></div>
 
       <!-- Compact Public Header -->
-      <header class="relative z-10 max-w-lg w-full mx-auto px-4 pt-5 pb-2 flex items-center justify-between gap-3">
+      <header class="relative z-10 max-w-lg w-full mx-auto px-3 sm:px-4 pt-4 pb-2 flex items-center justify-between gap-3 min-w-0">
         <app-ui-logo variant="full" [size]="34" textSize="md" />
         <button
           type="button"
           (click)="toggleTheme()"
           [attr.aria-label]="isDarkActive() ? 'Mudar para modo claro' : 'Mudar para modo escuro'"
-          class="w-10 h-10 rounded-2xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-[#E8B84A] flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
+          class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-[#E8B84A] flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer shrink-0"
         >
-          <app-ui-icon [name]="isDarkActive() ? 'sun' : 'moon'" [size]="18" />
+          <app-ui-icon [name]="isDarkActive() ? 'sun' : 'moon'" [size]="20" />
         </button>
       </header>
 
       <!-- Mobile-first Centered Container -->
-      <main class="relative z-10 flex-1 max-w-lg w-full mx-auto px-4 py-4 pb-10 flex flex-col justify-center">
+      <main class="relative z-10 flex-1 max-w-lg w-full mx-auto px-3 sm:px-4 py-3 pb-8 flex flex-col justify-center min-w-0">
         @if (loading()) {
           <!-- Loading Skeleton -->
           <div class="lj-card p-6 space-y-5 animate-pulse">
@@ -99,25 +99,25 @@ import { UiButton } from '../../ui/ui-button';
             <!-- Greeting & Event Hero Banner -->
             <section class="lj-aurora rounded-3xl p-5 sm:p-6 text-white shadow-[var(--lj-shadow-lg)] relative overflow-hidden">
               <div class="absolute -right-8 -top-10 w-40 h-40 rounded-full bg-white/15 blur-2xl pointer-events-none"></div>
-              <div class="relative z-10 space-y-2">
-                <div class="flex items-center justify-between gap-2 text-xs font-bold text-white/85">
-                  <span class="uppercase tracking-wider">{{ info.eventType || 'Evento' }}</span>
+              <div class="relative z-10 space-y-2 min-w-0">
+                <div class="flex items-start justify-between gap-2 text-xs font-bold text-white/85">
+                  <span class="uppercase tracking-wider shrink-0">{{ info.eventType || 'Evento' }}</span>
                   @if (info.orgName) {
-                    <span class="truncate max-w-[180px] opacity-90">{{ info.orgName }}</span>
+                    <span class="break-words text-right opacity-90 min-w-0">{{ info.orgName }}</span>
                   }
                 </div>
-                <p class="text-base sm:text-lg font-bold text-white/95">
+                <p class="text-base sm:text-lg font-bold text-white/95 break-words">
                   Oi, {{ info.firstName }}!
                 </p>
-                <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                <h1 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words">
                   {{ info.eventTitle }}
                 </h1>
               </div>
             </section>
 
             <!-- Event Info Card -->
-            <section class="lj-card p-5 space-y-3.5">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <section class="lj-card p-4 sm:p-5 space-y-3.5">
+              <div class="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3 text-sm">
                 <div class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.05]">
                   <div class="w-8 h-8 rounded-xl bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300 flex items-center justify-center shrink-0">
                     <app-ui-icon name="calendar" [size]="16" />
@@ -175,17 +175,17 @@ import { UiButton } from '../../ui/ui-button';
               </div>
 
               @if (info.whatToBring) {
-                <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-[#6D5DFB]/10 border border-[#6D5DFB]/20 flex items-start gap-2.5 text-xs">
-                  <app-ui-icon name="package" [size]="16" iconClass="text-[#6D5DFB] dark:text-indigo-300 shrink-0 mt-0.5" />
+                <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-[#6D5DFB]/10 border border-[#6D5DFB]/20 flex items-start gap-2.5 text-sm">
+                  <app-ui-icon name="package" [size]="18" iconClass="text-[#6D5DFB] dark:text-indigo-300 shrink-0 mt-0.5" />
                   <div class="min-w-0">
                     <span class="font-bold text-[#6D5DFB] dark:text-indigo-300 block">O que levar</span>
-                    <p class="text-slate-800 dark:text-slate-100 mt-0.5 leading-relaxed">{{ info.whatToBring }}</p>
+                    <p class="text-slate-800 dark:text-slate-100 mt-0.5 leading-relaxed break-words">{{ info.whatToBring }}</p>
                   </div>
                 </div>
               }
 
               @if (info.description) {
-                <p class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
+                <p class="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed pt-1 border-t border-slate-200/60 dark:border-white/[0.06] break-words">
                   {{ info.description }}
                 </p>
               }
@@ -193,7 +193,7 @@ import { UiButton } from '../../ui/ui-button';
 
             <!-- Success Screen OR RSVP Selection Form -->
             @if (showSuccessView()) {
-              <section class="lj-card p-6 text-center space-y-5">
+              <section class="lj-card p-5 sm:p-6 text-center space-y-5">
                 <div class="w-16 h-16 mx-auto rounded-3xl bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center">
                   <app-ui-icon [name]="statusIcon(info.rsvpStatus)" [size]="32" />
                 </div>
@@ -202,7 +202,7 @@ import { UiButton } from '../../ui/ui-button';
                   <h2 class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                     Resposta registrada! 🎉
                   </h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                  <p class="text-sm text-slate-500 dark:text-slate-400">
                     @if (info.respondedAt) {
                       Atualizado em {{ info.respondedAt | date:'dd/MM/yyyy HH:mm' }}
                     } @else {
@@ -217,9 +217,9 @@ import { UiButton } from '../../ui/ui-button';
                     {{ answerLabel(info.rsvpStatus) }}
                   </div>
                   @if (info.rsvpMessage) {
-                    <div class="pt-2 border-t border-current/15 text-xs text-left">
+                    <div class="pt-2 border-t border-current/15 text-sm text-left">
                       <span class="font-bold block opacity-80">Seu recado:</span>
-                      <p class="mt-0.5 leading-relaxed">{{ info.rsvpMessage }}</p>
+                      <p class="mt-0.5 leading-relaxed break-words">{{ info.rsvpMessage }}</p>
                     </div>
                   }
                 </div>
@@ -229,16 +229,16 @@ import { UiButton } from '../../ui/ui-button';
                     <app-ui-button variant="outline" size="md" icon="pencil" [fullWidth]="true" (clicked)="startEditing()">
                       Mudar minha resposta
                     </app-ui-button>
-                    <p class="text-[11px] text-slate-400 dark:text-slate-500">
+                    <p class="text-xs text-slate-400 dark:text-slate-500">
                       Você pode atualizar sua resposta até o evento acontecer.
                     </p>
                   </div>
                 }
               </section>
             } @else {
-              <section class="lj-card p-5 space-y-4">
+              <section class="lj-card p-4 sm:p-5 space-y-4">
                 @if (info.locked) {
-                  <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-200 text-center">
+                  <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-sm font-bold text-amber-800 dark:text-amber-200 text-center">
                     As confirmações deste evento foram encerradas.
                   </div>
                 }
@@ -247,13 +247,13 @@ import { UiButton } from '../../ui/ui-button';
                   <h2 class="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                     Você vai participar?
                   </h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                  <p class="text-sm text-slate-500 dark:text-slate-400">
                     Toque em uma das opções abaixo para confirmar rapidinho.
                   </p>
                 </div>
 
                 @if (submitError()) {
-                  <div class="p-3 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/30 text-xs font-semibold text-[#EF4444] text-center">
+                  <div class="p-3 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/30 text-sm font-semibold text-[#EF4444] text-center break-words">
                     {{ submitError() }}
                   </div>
                 }
@@ -273,12 +273,12 @@ import { UiButton } from '../../ui/ui-button';
                       }
                     </div>
 
-                    <div class="flex flex-wrap gap-1.5">
+                    <div class="flex flex-wrap gap-2">
                       @for (sz of (info.shirtSizes || ['PP', 'P', 'M', 'G', 'GG', 'XG', '2', '4', '6', '8', '10', '12', '14']); track sz) {
                         <button
                           type="button"
                           (click)="selectedShirtSize.set(sz)"
-                          class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer"
+                          class="min-h-[48px] min-w-[48px] px-3.5 py-2 rounded-xl text-sm font-extrabold transition cursor-pointer"
                           [class]="selectedShirtSize() === sz
                             ? 'bg-[#6D5DFB] text-white shadow-xs'
                             : 'bg-white dark:bg-[#131A2E] text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/[0.08] hover:border-[#6D5DFB]/50'"
@@ -298,14 +298,14 @@ import { UiButton } from '../../ui/ui-button';
                     [formControl]="msgControl"
                     placeholder=" "
                     maxlength="300"
-                    class="lj-field-input min-h-[78px]"
+                    class="lj-field-input min-h-[84px] text-base"
                   ></textarea>
                   <label for="rsvpMsg" class="lj-field-label">Quer deixar um recado? (opcional)</label>
                 </div>
 
                 <!-- 3 Large Touch Buttons -->
                 @if (!info.locked) {
-                  <div class="grid grid-cols-1 gap-2.5">
+                  <div class="grid grid-cols-1 gap-3">
                     <button
                       type="button"
                       [disabled]="submitting() !== null"
@@ -323,7 +323,7 @@ import { UiButton } from '../../ui/ui-button';
                       type="button"
                       [disabled]="submitting() !== null"
                       (click)="submitAnswer('talvez')"
-                      class="w-full min-h-[54px] px-5 py-3.5 rounded-2xl bg-sky-500/12 hover:bg-sky-500/20 border-2 border-sky-500/35 text-sky-700 dark:text-sky-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                      class="w-full min-h-[56px] px-5 py-3.5 rounded-2xl bg-sky-500/12 hover:bg-sky-500/20 border-2 border-sky-500/35 text-sky-700 dark:text-sky-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
                     >
                       @if (submitting() === 'talvez') {
                         <span>Salvando...</span>
@@ -336,7 +336,7 @@ import { UiButton } from '../../ui/ui-button';
                       type="button"
                       [disabled]="submitting() !== null"
                       (click)="submitAnswer('nao_vai')"
-                      class="w-full min-h-[54px] px-5 py-3.5 rounded-2xl bg-[#EF4444]/10 hover:bg-[#EF4444]/18 border-2 border-[#EF4444]/30 text-rose-700 dark:text-rose-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                      class="w-full min-h-[56px] px-5 py-3.5 rounded-2xl bg-[#EF4444]/10 hover:bg-[#EF4444]/18 border-2 border-[#EF4444]/30 text-rose-700 dark:text-rose-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
                     >
                       @if (submitting() === 'nao_vai') {
                         <span>Salvando...</span>
@@ -351,7 +351,7 @@ import { UiButton } from '../../ui/ui-button';
                   <button
                     type="button"
                     (click)="editingAnswer.set(false)"
-                    class="w-full py-2 text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                    class="w-full min-h-[48px] py-2.5 text-sm font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                   >
                     Cancelar alteração
                   </button>

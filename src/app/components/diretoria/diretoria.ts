@@ -9,6 +9,7 @@ import { UiIcon } from '../../ui/ui-icon';
 import { AvatarTone, UiAvatar } from '../../ui/ui-avatar';
 import { UiButton } from '../../ui/ui-button';
 import { UiChip } from '../../ui/ui-chip';
+import { UiChipBar } from '../../ui/ui-chip-bar';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 import { UiSwipeCard } from '../../ui/ui-swipe-card';
@@ -23,15 +24,16 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
     UiAvatar,
     UiButton,
     UiChip,
+    UiChipBar,
     UiBottomSheet,
     UiEmptyState,
     UiSwipeCard
   ],
   template: `
-    <div class="space-y-5">
+    <div class="space-y-5 min-w-0">
       <!-- Header & Primary Action -->
-      <div class="flex items-center justify-between gap-3">
-        <div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
           <span class="text-xs uppercase tracking-wider text-teal-500 font-bold">
             Liderança & Ministérios
           </span>
@@ -62,7 +64,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
       }
 
       <!-- Segmented Sub-navigation: Lista / Organograma / Tarefas -->
-      <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/75 dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/[0.06]">
+      <div class="grid grid-cols-3 gap-1 p-1 bg-slate-200/75 dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/[0.06]">
         <button
           type="button"
           (click)="subView.set('lista')"
@@ -71,10 +73,10 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
           [class.shadow-sm]="subView() === 'lista'"
           [class.text-slate-900]="subView() === 'lista'"
           [class.dark:text-white]="subView() === 'lista'"
-          class="py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 transition flex items-center justify-center gap-1.5 cursor-pointer"
+          class="min-h-[50px] py-2 px-1 rounded-xl text-[11px] min-[460px]:text-xs font-bold text-slate-600 dark:text-slate-400 transition flex flex-col min-[460px]:flex-row items-center justify-center gap-1 min-[460px]:gap-1.5 cursor-pointer"
         >
-          <app-ui-icon name="users-round" [size]="14" />
-          <span>Equipe</span>
+          <app-ui-icon name="users-round" [size]="15" />
+          <span class="leading-tight text-center">Equipe</span>
         </button>
 
         <button
@@ -85,10 +87,10 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
           [class.shadow-sm]="subView() === 'organograma'"
           [class.text-slate-900]="subView() === 'organograma'"
           [class.dark:text-white]="subView() === 'organograma'"
-          class="py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 transition flex items-center justify-center gap-1.5 cursor-pointer"
+          class="min-h-[50px] py-2 px-1 rounded-xl text-[11px] min-[460px]:text-xs font-bold text-slate-600 dark:text-slate-400 transition flex flex-col min-[460px]:flex-row items-center justify-center gap-1 min-[460px]:gap-1.5 cursor-pointer"
         >
-          <app-ui-icon name="git-branch" [size]="14" />
-          <span>Organograma</span>
+          <app-ui-icon name="git-branch" [size]="15" />
+          <span class="leading-tight text-center">Organograma</span>
         </button>
 
         <button
@@ -99,10 +101,10 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
           [class.shadow-sm]="subView() === 'tarefas'"
           [class.text-slate-900]="subView() === 'tarefas'"
           [class.dark:text-white]="subView() === 'tarefas'"
-          class="py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 transition flex items-center justify-center gap-1.5 cursor-pointer tabular-nums"
+          class="min-h-[50px] py-2 px-1 rounded-xl text-[11px] min-[460px]:text-xs font-bold text-slate-600 dark:text-slate-400 transition flex flex-col min-[460px]:flex-row items-center justify-center gap-1 min-[460px]:gap-1.5 cursor-pointer tabular-nums"
         >
-          <app-ui-icon name="check-square" [size]="14" />
-          <span>Tarefas ({{ pendingTasksCount() }})</span>
+          <app-ui-icon name="check-square" [size]="15" />
+          <span class="leading-tight text-center">Tarefas ({{ pendingTasksCount() }})</span>
         </button>
       </div>
 
@@ -116,13 +118,13 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
               type="text"
               [formControl]="searchControl"
               placeholder="Buscar por nome, cargo ou área..."
-              class="w-full pl-11 pr-4 py-3.5 bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] rounded-full text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-teal-500 shadow-[var(--lj-shadow-sm)] transition"
+              class="w-full min-h-[48px] pl-11 pr-4 py-3 bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] rounded-full text-base text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-teal-500 shadow-[var(--lj-shadow-sm)] transition"
             />
           </div>
 
           <!-- Area Filter Chips + Mostrar arquivados -->
-          <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            <app-ui-chip [active]="selectedArea() === 'todas'" tone="teal" (clicked)="selectedArea.set('todas')">
+          <app-ui-chip-bar>
+            <app-ui-chip [active]="selectedArea() === 'todas'" tone="teal" icon="users" (clicked)="selectedArea.set('todas')">
               Todas ({{ baseCount() }})
             </app-ui-chip>
 
@@ -140,7 +142,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
             >
               Mostrar arquivados ({{ archivedCount() }})
             </app-ui-chip>
-          </div>
+          </app-ui-chip-bar>
         </div>
 
         <!-- Members Cards -->
@@ -167,7 +169,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 (swipeLeft)="openMemberModal(member)"
               >
                 <div
-                  class="lj-card lj-card-hover p-4 flex items-center justify-between gap-3"
+                  class="lj-card lj-card-hover p-4 flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-3 min-w-0"
                   [class.opacity-70]="!member.active"
                 >
                   <button
@@ -184,20 +186,20 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
 
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ member.name }}</span>
+                        <span class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">{{ member.name }}</span>
                         @if (!member.active) {
                           <span class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
                             Arquivado
                           </span>
                         }
                       </div>
-                      <div class="text-xs font-semibold text-teal-600 dark:text-teal-400 truncate mt-0.5">{{ member.role }}</div>
-                      <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
-                        <span>{{ member.area }}</span>
+                      <div class="text-xs font-semibold text-teal-600 dark:text-teal-400 break-words mt-0.5">{{ member.role }}</div>
+                      <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
+                        <span class="break-words">{{ member.area }}</span>
                         @if (member.birth_date) {
                           <span>·</span>
                           <span class="inline-flex items-center gap-1 tabular-nums text-[#E8B84A] font-medium">
-                            <app-ui-icon name="cake" [size]="11" />
+                            <app-ui-icon name="cake" [size]="12" />
                             {{ formatDayMonthOnly(member.birth_date) }}
                           </span>
                         }
@@ -205,9 +207,9 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                     </div>
                   </button>
 
-                  <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="flex items-center justify-end gap-2 shrink-0 flex-wrap">
                     @if (!member.active && canEdit()) {
-                      <app-ui-button variant="emerald" size="sm" icon="archive-restore" (clicked)="reactivateMember(member)">
+                      <app-ui-button variant="emerald" size="md" icon="archive-restore" (clicked)="reactivateMember(member)">
                         Reativar
                       </app-ui-button>
                     } @else if (member.whatsapp) {
@@ -216,10 +218,10 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Chamar no WhatsApp"
-                        class="w-10 h-10 rounded-2xl bg-[#22C55E]/12 hover:bg-[#22C55E]/20 text-[#22C55E] flex items-center justify-center transition active:scale-95"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-[#22C55E]/12 hover:bg-[#22C55E]/20 text-[#22C55E] flex items-center justify-center transition active:scale-95"
                         title="Chamar no WhatsApp"
                       >
-                        <app-ui-icon name="message-circle" [size]="18" />
+                        <app-ui-icon name="message-circle" [size]="19" />
                       </a>
                     }
 
@@ -228,10 +230,10 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         type="button"
                         (click)="openMemberModal(member)"
                         aria-label="Editar membro"
-                        class="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 flex items-center justify-center transition active:scale-95 cursor-pointer"
+                        class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 flex items-center justify-center transition active:scale-95 cursor-pointer"
                         title="Editar membro"
                       >
-                        <app-ui-icon name="pencil" [size]="16" />
+                        <app-ui-icon name="pencil" [size]="17" />
                       </button>
                     }
                   </div>
@@ -239,6 +241,14 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
               </app-ui-swipe-card>
             }
           </div>
+
+          @if (canEdit()) {
+            <div class="pt-2">
+              <app-ui-button variant="primary" size="lg" icon="user-plus" [fullWidth]="true" (clicked)="openMemberModal()">
+                Novo Membro da Equipe
+              </app-ui-button>
+            </div>
+          }
         }
       }
 
@@ -274,9 +284,9 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                     class="bg-white/[0.08] backdrop-blur-md rounded-2xl p-3 flex items-center gap-3 border border-white/10 text-left hover:bg-white/[0.14] transition cursor-pointer"
                   >
                     <app-ui-avatar [name]="leader.name" [src]="leader.photo_url" size="sm" tone="gold" />
-                    <div class="min-w-0">
-                      <div class="font-bold text-sm truncate">{{ leader.name }}</div>
-                      <div class="text-[11px] text-[#E8B84A] font-semibold truncate">{{ leader.role }}</div>
+                    <div class="min-w-0 flex-1">
+                      <div class="font-bold text-sm break-words line-clamp-2">{{ leader.name }}</div>
+                      <div class="text-xs text-[#E8B84A] font-semibold break-words">{{ leader.role }}</div>
                     </div>
                   </button>
                 }
@@ -297,8 +307,8 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
               @for (group of otherAreasGrouped(); track group.area) {
                 <div class="lj-card p-4 sm:p-5 space-y-3">
                   <div class="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-white/[0.06]">
-                    <span class="font-display font-bold text-sm text-slate-900 dark:text-white">{{ group.area }}</span>
-                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-500/12 text-teal-600 dark:text-teal-400 tabular-nums">
+                    <span class="font-display font-bold text-sm text-slate-900 dark:text-white break-words min-w-0">{{ group.area }}</span>
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-500/12 text-teal-600 dark:text-teal-400 tabular-nums shrink-0">
                       {{ group.members.length }}
                     </span>
                   </div>
@@ -307,12 +317,12 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                       <button
                         type="button"
                         (click)="openMemberProfile(m)"
-                        class="w-full flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.07] text-left transition cursor-pointer"
+                        class="w-full min-h-[48px] flex items-center gap-2.5 p-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.07] text-left transition cursor-pointer"
                       >
                         <app-ui-avatar [name]="m.name" [src]="m.photo_url" size="sm" [tone]="getMemberAvatarTone(m.area)" />
                         <div class="min-w-0 flex-1">
-                          <div class="font-bold text-xs text-slate-900 dark:text-white truncate">{{ m.name }}</div>
-                          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ m.role }}</div>
+                          <div class="font-bold text-xs text-slate-900 dark:text-white break-words line-clamp-2">{{ m.name }}</div>
+                          <div class="text-[11px] text-slate-500 dark:text-slate-400 break-words">{{ m.role }}</div>
                         </div>
                       </button>
                     }
@@ -326,20 +336,20 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
 
       <!-- SUB-VIEW 3: TAREFAS DA EQUIPE -->
       @if (subView() === 'tarefas') {
-        <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <app-ui-chip [active]="taskStatusFilter() === 'todas'" tone="teal" (clicked)="taskStatusFilter.set('todas')">
+        <app-ui-chip-bar>
+          <app-ui-chip [active]="taskStatusFilter() === 'todas'" tone="teal" icon="list-checks" (clicked)="taskStatusFilter.set('todas')">
             Todas ({{ teamTasks().length }})
           </app-ui-chip>
-          <app-ui-chip [active]="taskStatusFilter() === 'pendente'" tone="amber" (clicked)="taskStatusFilter.set('pendente')">
+          <app-ui-chip [active]="taskStatusFilter() === 'pendente'" tone="amber" icon="clock" (clicked)="taskStatusFilter.set('pendente')">
             Pendente
           </app-ui-chip>
-          <app-ui-chip [active]="taskStatusFilter() === 'andamento'" tone="indigo" (clicked)="taskStatusFilter.set('andamento')">
+          <app-ui-chip [active]="taskStatusFilter() === 'andamento'" tone="indigo" icon="refresh-cw" (clicked)="taskStatusFilter.set('andamento')">
             Em Andamento
           </app-ui-chip>
-          <app-ui-chip [active]="taskStatusFilter() === 'feito'" tone="emerald" (clicked)="taskStatusFilter.set('feito')">
+          <app-ui-chip [active]="taskStatusFilter() === 'feito'" tone="emerald" icon="check-circle-2" (clicked)="taskStatusFilter.set('feito')">
             Feito
           </app-ui-chip>
-        </div>
+        </app-ui-chip-bar>
 
         @if (filteredTasks().length === 0) {
           <div class="lj-card p-8 text-center space-y-3">
@@ -385,24 +395,24 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                       }
                     </div>
 
-                    <h4 class="font-display font-bold text-slate-900 dark:text-white text-base mt-1.5" [class.line-through]="task.status === 'feito'" [class.opacity-55]="task.status === 'feito'">
+                    <h4 class="font-display font-bold text-slate-900 dark:text-white text-base mt-1.5 break-words" [class.line-through]="task.status === 'feito'" [class.opacity-55]="task.status === 'feito'">
                       {{ task.title }}
                     </h4>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words">
                       Responsável: <strong class="text-slate-800 dark:text-slate-200">{{ task.assignee_name || 'Não definido' }}</strong>
                     </p>
                   </div>
 
-                  <div class="flex items-center gap-1 shrink-0">
+                  <div class="flex items-center gap-1.5 shrink-0">
                     @if (canEdit()) {
                       <button
                         type="button"
                         (click)="openTaskModal(task)"
                         aria-label="Editar tarefa"
-                        class="w-9 h-9 rounded-xl text-slate-400 hover:text-[#6D5DFB] hover:bg-indigo-500/10 flex items-center justify-center transition cursor-pointer"
+                        class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-slate-400 hover:text-[#6D5DFB] hover:bg-indigo-500/10 flex items-center justify-center transition cursor-pointer"
                         title="Editar tarefa"
                       >
-                        <app-ui-icon name="pencil" [size]="15" />
+                        <app-ui-icon name="pencil" [size]="16" />
                       </button>
                     }
                     @if (isAdmin()) {
@@ -410,10 +420,10 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         type="button"
                         (click)="requestDeleteTask(task)"
                         aria-label="Excluir tarefa"
-                        class="w-9 h-9 rounded-xl text-slate-400 hover:text-[#EF4444] hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer"
+                        class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-slate-400 hover:text-[#EF4444] hover:bg-rose-500/10 flex items-center justify-center transition cursor-pointer"
                         title="Excluir tarefa"
                       >
-                        <app-ui-icon name="trash-2" [size]="15" />
+                        <app-ui-icon name="trash-2" [size]="16" />
                       </button>
                     }
                   </div>
@@ -422,7 +432,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 <!-- Status Switch Chips + Cobrar no WhatsApp -->
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 dark:border-white/[0.06]">
                   @if (canEdit()) {
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         (click)="changeTaskStatus(task.id, 'pendente')"
@@ -431,7 +441,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         [class.bg-slate-100]="task.status !== 'pendente'"
                         [class.dark:bg-white/[0.05]]="task.status !== 'pendente'"
                         [class.text-slate-500]="task.status !== 'pendente'"
-                        class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer"
+                        class="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
                       >
                         Pendente
                       </button>
@@ -443,7 +453,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         [class.bg-slate-100]="task.status !== 'andamento'"
                         [class.dark:bg-white/[0.05]]="task.status !== 'andamento'"
                         [class.text-slate-500]="task.status !== 'andamento'"
-                        class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer"
+                        class="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
                       >
                         Andamento
                       </button>
@@ -455,7 +465,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         [class.bg-slate-100]="task.status !== 'feito'"
                         [class.dark:bg-white/[0.05]]="task.status !== 'feito'"
                         [class.text-slate-500]="task.status !== 'feito'"
-                        class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer"
+                        class="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
                       >
                         Feito
                       </button>
@@ -467,9 +477,9 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                       [href]="getTaskWhatsAppUrl(task)"
                       target="_blank"
                       rel="noopener noreferrer"
-                      class="px-3.5 py-2 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition ml-auto"
+                      class="w-full sm:w-auto min-h-[48px] px-4 py-2.5 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition sm:ml-auto"
                     >
-                      <app-ui-icon name="message-circle" [size]="15" />
+                      <app-ui-icon name="message-circle" [size]="16" />
                       <span>Cobrar no WhatsApp</span>
                     </a>
                   }
@@ -477,6 +487,14 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
               </div>
             }
           </div>
+
+          @if (canEdit()) {
+            <div class="pt-2">
+              <app-ui-button variant="primary" size="lg" icon="list-checks" [fullWidth]="true" (clicked)="openTaskModal()">
+                Nova Tarefa da Equipe
+              </app-ui-button>
+            </div>
+          }
         }
       }
 
@@ -537,7 +555,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                     <button
                       type="button"
                       (click)="applyRoleSuggestion(s)"
-                      class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-teal-500/15 hover:text-teal-600 dark:hover:text-teal-300 text-slate-600 dark:text-slate-300 text-[11px] font-semibold transition cursor-pointer"
+                      class="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-teal-500/15 hover:text-teal-600 dark:hover:text-teal-300 text-slate-600 dark:text-slate-300 text-xs font-semibold transition cursor-pointer"
                     >
                       {{ s }}
                     </button>
@@ -572,8 +590,8 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 <label for="bmObs" class="lj-field-label">Observações</label>
               </div>
 
-              <label class="flex items-center gap-2.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-xs">
-                <input type="checkbox" formControlName="active" class="w-4 h-4 accent-teal-500" />
+              <label class="flex items-center gap-2.5 p-3.5 min-h-[48px] rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-sm">
+                <input type="checkbox" formControlName="active" class="w-5 h-5 accent-teal-500 shrink-0" />
                 <span class="font-semibold text-slate-700 dark:text-slate-200">Membro ativo na equipe</span>
               </label>
             </form>
@@ -625,7 +643,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 <label for="taskAssignee" class="lj-field-label">Responsável *</label>
               </div>
 
-              <div class="grid grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
                 <div class="lj-field">
                   <input id="taskDue" type="date" formControlName="due_date" class="lj-field-input" />
                   <label for="taskDue" class="lj-field-label">Prazo</label>
@@ -698,19 +716,19 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] p-4 rounded-2xl">
+            <div class="grid grid-cols-1 min-[340px]:grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] p-4 rounded-2xl">
               <div>
                 <span class="text-slate-400 block mb-0.5">WhatsApp</span>
-                <span class="font-semibold text-slate-900 dark:text-white tabular-nums">{{ member.whatsapp || 'Não informado' }}</span>
+                <span class="font-semibold text-slate-900 dark:text-white tabular-nums break-words">{{ member.whatsapp || 'Não informado' }}</span>
               </div>
               <div>
                 <span class="text-slate-400 block mb-0.5">Status</span>
                 <span class="font-semibold text-slate-900 dark:text-white">{{ member.active ? 'Ativo' : 'Arquivado' }}</span>
               </div>
               @if (member.observations) {
-                <div class="col-span-2 pt-2.5 border-t border-slate-200/70 dark:border-white/[0.06]">
+                <div class="min-[340px]:col-span-2 pt-2.5 border-t border-slate-200/70 dark:border-white/[0.06]">
                   <span class="text-slate-400 block mb-0.5">Observações</span>
-                  <p class="text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">{{ member.observations }}</p>
+                  <p class="text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed break-words">{{ member.observations }}</p>
                 </div>
               }
             </div>
@@ -731,7 +749,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 }
               </div>
 
-              <div class="grid grid-cols-2 gap-3 tabular-nums">
+              <div class="grid grid-cols-1 min-[340px]:grid-cols-2 gap-3 tabular-nums">
                 <div>
                   <span class="text-slate-500 dark:text-slate-400 block mb-0.5">Data</span>
                   <span class="font-semibold text-slate-900 dark:text-white">{{ bdayInfo.formattedDate }}</span>

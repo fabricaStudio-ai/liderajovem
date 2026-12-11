@@ -32,20 +32,20 @@ const CARE_REASON_CHIPS = [
       (closed)="closed.emit()"
     >
       <!-- Youth Context -->
-      <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06]">
+      <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] min-w-0">
         <app-ui-avatar [name]="youth().name" size="md" [tone]="avatarTone()" />
         <div class="min-w-0 flex-1">
-          <div class="font-bold text-sm text-slate-900 dark:text-white truncate">{{ youth().name }}</div>
-          <div class="text-xs text-slate-500 dark:text-slate-400 truncate">
-            {{ youth().cellGroup }} · Automático pela frequência: <strong>{{ statusLabel(autoStatus()) }}</strong>
+          <div class="font-bold text-sm text-slate-900 dark:text-white break-words leading-snug">{{ youth().name }}</div>
+          <div class="text-xs text-slate-600 dark:text-slate-400 break-words mt-0.5">
+            {{ youth().cellGroup }} · Automático: <strong>{{ statusLabel(autoStatus()) }}</strong>
           </div>
         </div>
       </div>
 
       @if (errorMsg()) {
-        <div class="p-3.5 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/25 text-[#EF4444] text-xs font-semibold flex items-start gap-2">
-          <app-ui-icon name="alert-triangle" [size]="16" iconClass="shrink-0 mt-0.5" />
-          <span>{{ errorMsg() }}</span>
+        <div class="p-3.5 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/25 text-[#EF4444] text-sm font-semibold flex items-start gap-2">
+          <app-ui-icon name="alert-triangle" [size]="17" iconClass="shrink-0 mt-0.5" />
+          <span class="break-words">{{ errorMsg() }}</span>
         </div>
       }
 
@@ -57,64 +57,64 @@ const CARE_REASON_CHIPS = [
           : 'border-transparent'"
       >
         <div class="flex items-center justify-between gap-2">
-          <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <span class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
             Escolha o status atual
           </span>
           <button
             type="button"
             (click)="showLegendSheet.set(true)"
             aria-label="Ver legenda dos status"
-            class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] text-[11px] font-bold text-[#6D5DFB] dark:text-indigo-300 hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer"
+            class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-full bg-slate-100 dark:bg-white/[0.06] text-xs font-bold text-[#6D5DFB] dark:text-indigo-300 hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
           >
-            <app-ui-icon name="info" [size]="13" />
+            <app-ui-icon name="info" [size]="14" />
             <span>Legenda</span>
           </button>
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2">
           <button
             type="button"
             (click)="selectStatus('verde')"
-            class="p-2.5 sm:p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[108px] justify-start"
+            class="p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-center"
             [class]="selectedStatus() === 'verde'
               ? 'bg-[#22C55E] border-[#22C55E] text-white shadow-[0_8px_20px_rgba(34,197,94,0.3)]'
-              : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#22C55E]/60'"
+              : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.08] text-slate-800 dark:text-slate-100 hover:border-[#22C55E]/60'"
           >
             <app-ui-icon name="check-circle-2" [size]="20" [iconClass]="selectedStatus() === 'verde' ? 'text-white' : 'text-[#22C55E]'" />
-            <span class="text-xs font-extrabold">Verde · Bem</span>
-            <span class="text-[10px] leading-snug opacity-85">frequente e sem preocupações.</span>
+            <span class="text-xs font-extrabold break-words">Bem</span>
+            <span class="text-[11px] leading-snug opacity-90 break-words">Frequente e sem preocupações</span>
           </button>
 
           <button
             type="button"
             (click)="selectStatus('amarelo')"
-            class="p-2.5 sm:p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[108px] justify-start"
+            class="p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-center"
             [class]="selectedStatus() === 'amarelo'
               ? 'bg-[#F59E0B] border-[#F59E0B] text-slate-950 shadow-[0_8px_20px_rgba(245,158,11,0.3)]'
-              : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#F59E0B]/60'"
+              : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.08] text-slate-800 dark:text-slate-100 hover:border-[#F59E0B]/60'"
           >
             <app-ui-icon name="clock" [size]="20" [iconClass]="selectedStatus() === 'amarelo' ? 'text-slate-950' : 'text-[#F59E0B]'" />
-            <span class="text-xs font-extrabold">Amarelo · Atenção</span>
-            <span class="text-[10px] leading-snug opacity-85">faltou ou deu sinais de afastamento, vale um contato.</span>
+            <span class="text-xs font-extrabold break-words">Atenção</span>
+            <span class="text-[11px] leading-snug opacity-90 break-words">Faltou ou deu sinais de afastamento</span>
           </button>
 
           <button
             type="button"
             (click)="selectStatus('vermelho')"
-            class="p-2.5 sm:p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[108px] justify-start"
+            class="p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[104px] justify-center"
             [class]="selectedStatus() === 'vermelho'
               ? 'bg-[#EF4444] border-[#EF4444] text-white shadow-[0_8px_20px_rgba(239,68,68,0.3)]'
-              : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#EF4444]/60'"
+              : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.08] text-slate-800 dark:text-slate-100 hover:border-[#EF4444]/60'"
           >
             <app-ui-icon name="alert-triangle" [size]="20" [iconClass]="selectedStatus() === 'vermelho' ? 'text-white' : 'text-[#EF4444]'" />
-            <span class="text-xs font-extrabold">Vermelho · Preocupante</span>
-            <span class="text-[10px] leading-snug opacity-85">ausente há 2+ encontros ou situação delicada, cuidado urgente.</span>
+            <span class="text-xs font-extrabold break-words">Preocupante</span>
+            <span class="text-[11px] leading-snug opacity-90 break-words">Ausente ou situação delicada</span>
           </button>
         </div>
 
         @if (statusError()) {
           <p class="text-xs font-bold text-[#EF4444] flex items-center gap-1.5">
-            <app-ui-icon name="alert-triangle" [size]="14" />
+            <app-ui-icon name="alert-triangle" [size]="15" />
             <span>Escolha o status do jovem</span>
           </p>
         }
@@ -122,46 +122,46 @@ const CARE_REASON_CHIPS = [
 
       <!-- Mode Selector: Automático vs Manual -->
       <div class="space-y-2">
-        <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <span class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
           Modo de acompanhamento
         </span>
         <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.06]">
           <button
             type="button"
             (click)="setMode('manual')"
-            class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px]"
+            class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[48px]"
             [class]="selectedMode() === 'manual'
               ? 'bg-white dark:bg-[#131A2E] text-[#6D5DFB] dark:text-indigo-300 shadow-xs'
               : 'text-slate-600 dark:text-slate-400'"
           >
-            <app-ui-icon name="sliders-horizontal" [size]="14" />
+            <app-ui-icon name="sliders-horizontal" [size]="15" />
             <span>Manual</span>
           </button>
 
           <button
             type="button"
             (click)="setMode('automatico')"
-            class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[40px]"
+            class="py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer min-h-[48px]"
             [class]="selectedMode() === 'automatico'
               ? 'bg-white dark:bg-[#131A2E] text-[#6D5DFB] dark:text-indigo-300 shadow-xs'
               : 'text-slate-600 dark:text-slate-400'"
           >
-            <app-ui-icon name="refresh-cw" [size]="14" />
+            <app-ui-icon name="refresh-cw" [size]="15" />
             <span>Automático</span>
           </button>
         </div>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed break-words">
           @if (selectedMode() === 'manual') {
             O líder define o status e o app respeita sua escolha mesmo com variações na chamada.
           } @else {
-            Calculado pela frequência: Verde (presente nos últimos 2 encontros), Amarelo (1 falta), Vermelho (2+ faltas).
+            Calculado pela frequência: Bem (presente nos últimos 2 encontros), Atenção (1 falta), Preocupante (2+ faltas).
           }
         </p>
       </div>
 
       <!-- Optional Reason Chips + Free Input -->
       <div class="space-y-2.5">
-        <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <span class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
           Motivo (opcional)
         </span>
         <div class="flex flex-wrap gap-2">

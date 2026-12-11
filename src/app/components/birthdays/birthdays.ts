@@ -18,6 +18,7 @@ import { UiIcon } from '../../ui/ui-icon';
 import { UiAvatar } from '../../ui/ui-avatar';
 import { UiButton } from '../../ui/ui-button';
 import { UiChip } from '../../ui/ui-chip';
+import { UiChipBar } from '../../ui/ui-chip-bar';
 import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 import { UiSwipeCard } from '../../ui/ui-swipe-card';
@@ -32,12 +33,13 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
     UiAvatar,
     UiButton,
     UiChip,
+    UiChipBar,
     UiBottomSheet,
     UiEmptyState,
     UiSwipeCard
   ],
   template: `
-    <div class="space-y-5">
+    <div class="space-y-5 min-w-0">
       <!-- Top Header: Aniversariantes do Mês + Ações -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -92,12 +94,12 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
             type="button"
             (click)="prevMonth()"
             aria-label="Mês anterior"
-            class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer"
+            class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0"
           >
             <app-ui-icon name="chevron-left" [size]="20" />
           </button>
 
-          <div class="text-center">
+          <div class="text-center min-w-0">
             <h3 class="font-display text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">{{ getSelectedMonthName() }}</h3>
             <span class="text-xs font-semibold text-[#E8B84A] tabular-nums">
               {{ filteredMonthBirthdays().length }} {{ filteredMonthBirthdays().length === 1 ? 'aniversariante' : 'aniversariantes' }} em {{ getSelectedMonthName() }}
@@ -108,31 +110,31 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
             type="button"
             (click)="nextMonth()"
             aria-label="Próximo mês"
-            class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer"
+            class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-2xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0"
           >
             <app-ui-icon name="chevron-right" [size]="20" />
           </button>
         </div>
 
         <!-- Quick Month Jump Chips (Jan - Dez) -->
-        <div class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        <app-ui-chip-bar surface="card">
           @for (monthName of shortMonths; track $index) {
             @let mNum = $index + 1;
             <app-ui-chip [active]="selectedMonth() === mNum" tone="gold" (clicked)="selectedMonth.set(mNum)">
               {{ monthName }}
             </app-ui-chip>
           }
-        </div>
+        </app-ui-chip-bar>
 
         <!-- Type & Pending Filter Chips -->
-        <div class="flex gap-2 overflow-x-auto pb-0.5 no-scrollbar">
-          <app-ui-chip [active]="typeFilter() === 'todos'" tone="indigo" (clicked)="typeFilter.set('todos')">
+        <app-ui-chip-bar surface="card">
+          <app-ui-chip [active]="typeFilter() === 'todos'" tone="indigo" icon="users" (clicked)="typeFilter.set('todos')">
             Todos
           </app-ui-chip>
-          <app-ui-chip [active]="typeFilter() === 'youth'" tone="indigo" (clicked)="typeFilter.set('youth')">
+          <app-ui-chip [active]="typeFilter() === 'youth'" tone="indigo" icon="users-round" (clicked)="typeFilter.set('youth')">
             Jovens
           </app-ui-chip>
-          <app-ui-chip [active]="typeFilter() === 'team'" tone="indigo" (clicked)="typeFilter.set('team')">
+          <app-ui-chip [active]="typeFilter() === 'team'" tone="indigo" icon="briefcase" (clicked)="typeFilter.set('team')">
             Equipe
           </app-ui-chip>
 
@@ -146,7 +148,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
               Faltam parabenizar
             </app-ui-chip>
           }
-        </div>
+        </app-ui-chip-bar>
       </section>
 
       <!-- TOP SPOTLIGHT: HOJE -->
@@ -167,12 +169,12 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
           <div class="space-y-2.5 relative">
             @for (person of todayBirthdays(); track person.key) {
               @let greeted = isGreeted(person);
-              <div class="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-[#E8B84A]/40 flex items-center justify-between gap-3">
+              <div class="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-[#E8B84A]/40 flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <app-ui-avatar [name]="person.name" size="md" tone="gold" />
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-bold text-sm truncate">{{ person.name }}</span>
+                      <span class="font-bold text-sm break-words line-clamp-2">{{ person.name }}</span>
                       @if (greeted) {
                         <span class="px-2 py-0.5 rounded-full bg-[#22C55E]/25 text-emerald-200 text-[10px] font-bold whitespace-nowrap">
                           Parabenizado ✓
@@ -186,12 +188,12 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         <span>Vai completar {{ person.turningAge }} anos</span>
                       }
                       <span aria-hidden="true">·</span>
-                      <span class="truncate">{{ person.group }}</span>
+                      <span class="break-words">{{ person.group }}</span>
                     </div>
                   </div>
                 </div>
 
-                <app-ui-button variant="emerald" size="sm" icon="message-circle" (clicked)="openGreetingModal(person)">
+                <app-ui-button variant="emerald" size="md" icon="message-circle" (clicked)="openGreetingModal(person)">
                   Parabenizar
                 </app-ui-button>
               </div>
@@ -220,7 +222,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 (swipeRight)="openGreetingModal(person)"
               >
                 <div
-                  class="rounded-3xl p-4 border shadow-[var(--lj-shadow-sm)] flex items-center justify-between gap-3 transition"
+                  class="rounded-3xl p-4 border shadow-[var(--lj-shadow-sm)] flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-3 transition"
                   [class.bg-amber-50/90]="person.isToday"
                   [class.dark:bg-[#1E1A16]]="person.isToday"
                   [class.border-[#E8B84A]/70]="person.isToday"
@@ -238,7 +240,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
 
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="font-bold text-slate-900 dark:text-white text-sm truncate">{{ person.name }}</span>
+                        <span class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">{{ person.name }}</span>
                         @if (person.isToday) {
                           <span class="px-2 py-0.5 rounded-full bg-[#E8B84A] text-[#0A0F1E] text-[10px] font-extrabold whitespace-nowrap">
                             Hoje!
@@ -263,14 +265,14 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                         }
                       </div>
 
-                      <div class="text-[11px] text-slate-400 truncate mt-0.5">
+                      <div class="text-xs text-slate-400 break-words mt-0.5">
                         {{ person.personType === 'team' ? 'Equipe' : 'Jovem' }} · {{ person.group }}
                       </div>
                     </div>
                   </div>
 
-                  <app-ui-button variant="emerald" size="sm" icon="message-circle" (clicked)="openGreetingModal(person)">
-                    <span class="hidden sm:inline">WhatsApp</span>
+                  <app-ui-button variant="emerald" size="md" icon="message-circle" (clicked)="openGreetingModal(person)">
+                    WhatsApp
                   </app-ui-button>
                 </div>
               </app-ui-swipe-card>
@@ -286,12 +288,12 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
             <h3 class="font-display text-sm font-bold text-slate-900 dark:text-white">Esta semana</h3>
             <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">{{ weekBirthdays().length }}</span>
           </div>
-          <div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+          <div class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 no-scrollbar">
             @for (person of weekBirthdays(); track person.key) {
-              <div class="lj-card w-64 shrink-0 p-3.5 flex items-center justify-between gap-2.5">
+              <div class="lj-card w-64 shrink-0 snap-start p-3.5 flex items-center justify-between gap-2.5">
                 <div class="min-w-0 flex-1">
-                  <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ person.name }}</div>
-                  <div class="text-[11px] font-semibold text-[#E8B84A] tabular-nums mt-0.5">
+                  <div class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">{{ person.name }}</div>
+                  <div class="text-xs font-semibold text-[#E8B84A] tabular-nums mt-0.5">
                     {{ formatDayMonth(person) }} · {{ getDaysUntilLabel(person) }}
                   </div>
                 </div>
@@ -299,10 +301,10 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                   type="button"
                   (click)="openGreetingModal(person)"
                   aria-label="Enviar parabéns"
-                  class="w-10 h-10 bg-[#22C55E]/12 text-[#22C55E] hover:bg-[#22C55E]/20 rounded-xl flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer"
+                  class="w-12 h-12 min-w-[48px] min-h-[48px] bg-[#22C55E]/12 text-[#22C55E] hover:bg-[#22C55E]/20 rounded-xl flex items-center justify-center shrink-0 transition active:scale-95 cursor-pointer"
                   title="Enviar parabéns"
                 >
-                  <app-ui-icon name="message-circle" [size]="17" />
+                  <app-ui-icon name="message-circle" [size]="18" />
                 </button>
               </div>
             }
@@ -323,19 +325,19 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
 
           <div class="divide-y divide-slate-100 dark:divide-white/[0.06]">
             @for (item of missingBirthDates(); track item.key) {
-              <div class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
+              <div class="py-3 first:pt-1 last:pb-1 flex flex-col min-[380px]:flex-row min-[380px]:items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0 flex-1">
                   <app-ui-avatar [name]="item.name" size="sm" [tone]="item.personType === 'team' ? 'teal' : 'indigo'" />
                   <div class="min-w-0 flex-1">
-                    <div class="font-bold text-slate-900 dark:text-white text-xs truncate">{{ item.name }}</div>
-                    <div class="text-[11px] text-slate-400 truncate">
+                    <div class="font-bold text-slate-900 dark:text-white text-sm break-words line-clamp-2">{{ item.name }}</div>
+                    <div class="text-xs text-slate-400 break-words">
                       {{ item.personType === 'team' ? 'Equipe' : 'Jovem' }} · {{ item.group }}
                     </div>
                   </div>
                 </div>
 
                 @if (canEdit()) {
-                  <app-ui-button variant="secondary" size="sm" icon="pencil" (clicked)="openDirectEditModal(item)">
+                  <app-ui-button variant="secondary" size="md" icon="pencil" (clicked)="openDirectEditModal(item)">
                     Editar
                   </app-ui-button>
                 }
@@ -358,7 +360,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
             <!-- Modelos prontos -->
             <div class="space-y-2">
               <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Escolha um modelo</span>
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2">
                 @for (tpl of templatesList; track tpl.key) {
                   <button
                     type="button"
@@ -370,7 +372,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                     [class.dark:bg-white/[0.04]]="selectedTemplate() !== tpl.key"
                     [class.text-slate-700]="selectedTemplate() !== tpl.key"
                     [class.dark:text-slate-200]="selectedTemplate() !== tpl.key"
-                    class="px-3 py-2.5 rounded-2xl text-xs font-bold border border-slate-200/80 dark:border-white/[0.06] min-h-[44px] transition cursor-pointer"
+                    class="px-3 py-2.5 rounded-2xl text-xs font-bold border border-slate-200/80 dark:border-white/[0.06] min-h-[48px] transition cursor-pointer"
                   >
                     {{ tpl.label }}
                   </button>

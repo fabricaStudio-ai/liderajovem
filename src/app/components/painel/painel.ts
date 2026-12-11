@@ -12,10 +12,10 @@ import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
   selector: 'app-painel',
   imports: [CommonModule, ReactiveFormsModule, UiIcon, UiButton, UiBottomSheet],
   template: `
-    <div class="space-y-5">
+    <div class="space-y-5 min-w-0">
       <!-- Header & Period Filter -->
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        <div>
+      <div class="flex items-start sm:items-center justify-between gap-3 flex-wrap min-w-0">
+        <div class="min-w-0">
           <span class="text-xs uppercase tracking-wider text-violet-500 font-bold">
             Análises & Métricas
           </span>
@@ -27,7 +27,7 @@ import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
         <select
           [formControl]="periodControl"
           aria-label="Período de análise"
-          class="px-3.5 py-2.5 bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-xs font-semibold text-slate-900 dark:text-white shadow-[var(--lj-shadow-sm)] focus:outline-none focus:border-violet-500"
+          class="w-full min-[360px]:w-auto min-h-[48px] px-4 py-2.5 bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-base font-semibold text-slate-900 dark:text-white shadow-[var(--lj-shadow-sm)] focus:outline-none focus:border-violet-500"
         >
           <option value="30d">Últimos 30 dias</option>
           <option value="3m">Últimos 3 meses</option>
@@ -52,18 +52,18 @@ import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
           <span class="text-xs font-semibold text-slate-400 tabular-nums">{{ activeYouths().length }} jovens ativos</span>
         </div>
 
-        <div class="grid grid-cols-3 gap-3 text-center">
-          <div class="bg-[#22C55E]/10 p-4 rounded-2xl border border-[#22C55E]/25">
+        <div class="grid grid-cols-1 min-[340px]:grid-cols-3 gap-2.5 text-center">
+          <div class="bg-[#22C55E]/10 p-3.5 sm:p-4 rounded-2xl border border-[#22C55E]/25 min-w-0">
             <div class="font-display text-3xl font-extrabold text-[#22C55E] tabular-nums">{{ thermometerCounts().verde }}</div>
-            <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 mt-1">Verdes (Ativos)</div>
+            <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300 mt-1 break-words leading-snug">Verdes (Ativos)</div>
           </div>
-          <div class="bg-[#F59E0B]/10 p-4 rounded-2xl border border-[#F59E0B]/25">
+          <div class="bg-[#F59E0B]/10 p-3.5 sm:p-4 rounded-2xl border border-[#F59E0B]/25 min-w-0">
             <div class="font-display text-3xl font-extrabold text-[#F59E0B] tabular-nums">{{ thermometerCounts().amarelo }}</div>
-            <div class="text-[11px] font-bold text-amber-700 dark:text-amber-300 mt-1">Amarelos (Alerta)</div>
+            <div class="text-xs font-bold text-amber-700 dark:text-amber-300 mt-1 break-words leading-snug">Amarelos (Alerta)</div>
           </div>
-          <div class="bg-[#EF4444]/10 p-4 rounded-2xl border border-[#EF4444]/25">
+          <div class="bg-[#EF4444]/10 p-3.5 sm:p-4 rounded-2xl border border-[#EF4444]/25 min-w-0">
             <div class="font-display text-3xl font-extrabold text-[#EF4444] tabular-nums">{{ thermometerCounts().vermelho }}</div>
-            <div class="text-[11px] font-bold text-rose-700 dark:text-rose-300 mt-1">Vermelhos (Risco)</div>
+            <div class="text-xs font-bold text-rose-700 dark:text-rose-300 mt-1 break-words leading-snug">Vermelhos (Risco)</div>
           </div>
         </div>
       </div>
@@ -82,15 +82,15 @@ import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
           </span>
         </div>
 
-        <div class="grid grid-cols-2 gap-3 text-xs">
-          <div class="p-4 bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] rounded-2xl space-y-1">
-            <span class="text-slate-500 dark:text-slate-400 font-medium">Total de Entradas</span>
+        <div class="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 text-sm">
+          <div class="p-4 bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] rounded-2xl space-y-1 min-w-0">
+            <span class="text-slate-500 dark:text-slate-400 font-medium text-xs">Total de Entradas</span>
             <div class="font-display text-xl font-extrabold text-[#22C55E] tabular-nums">
               {{ finSummary().totalEntradas | currency:'BRL':'symbol':'1.2-2' }}
             </div>
           </div>
-          <div class="p-4 bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] rounded-2xl space-y-1">
-            <span class="text-slate-500 dark:text-slate-400 font-medium">Total de Saídas</span>
+          <div class="p-4 bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] rounded-2xl space-y-1 min-w-0">
+            <span class="text-slate-500 dark:text-slate-400 font-medium text-xs">Total de Saídas</span>
             <div class="font-display text-xl font-extrabold text-[#EF4444] tabular-nums">
               {{ finSummary().totalSaidas | currency:'BRL':'symbol':'1.2-2' }}
             </div>
@@ -117,8 +117,8 @@ import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
             @for (camp of campaigns(); track camp.id) {
               @let stats = getCampStats(camp.id);
               <div class="p-3.5 bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] rounded-2xl space-y-2.5 text-xs">
-                <div class="flex justify-between font-bold text-slate-900 dark:text-white">
-                  <span class="truncate pr-2">{{ camp.name }}</span>
+                <div class="flex justify-between items-start gap-2 font-bold text-slate-900 dark:text-white">
+                  <span class="break-words min-w-0 flex-1">{{ camp.name }}</span>
                   <span class="tabular-nums shrink-0">{{ stats.totalPieces }} peças</span>
                 </div>
                 <div class="grid grid-cols-2 gap-3 tabular-nums">
@@ -154,7 +154,7 @@ import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
             readonly
             rows="6"
             [value]="shareTextModal()!"
-            class="w-full p-3.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-xs text-slate-900 dark:text-white leading-relaxed"
+            class="w-full p-3.5 bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.06] rounded-2xl text-base text-slate-900 dark:text-white leading-relaxed"
           ></textarea>
 
           <div sheet-footer>

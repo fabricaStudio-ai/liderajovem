@@ -30,24 +30,24 @@ import { UiIcon } from './ui-icon';
         <div class="flex items-center justify-between gap-2 px-4 sm:px-6 pt-3 sm:pt-5 pb-3.5 border-b border-slate-100 dark:border-white/[0.06] shrink-0">
           <div class="min-w-0 flex-1">
             @if (subtitle()) {
-              <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-400 truncate">
+              <span class="block text-xs font-semibold uppercase tracking-wider text-[#6D5DFB] dark:text-indigo-400 break-words">
                 {{ subtitle() }}
               </span>
             }
-            <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
+            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white break-words leading-snug">
               {{ title() }}
             </h2>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0 max-w-[55%]">
+          <div class="flex items-center gap-2 shrink-0 max-w-[55%]">
             <ng-content select="[sheet-header-actions]" />
             <button
               type="button"
               (click)="closed.emit()"
               aria-label="Fechar painel"
-              class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-300 flex items-center justify-center transition active:scale-95 cursor-pointer"
+              class="w-12 h-12 shrink-0 rounded-full bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-200 flex items-center justify-center transition active:scale-95 cursor-pointer"
             >
-              <app-ui-icon name="x" [size]="18" />
+              <app-ui-icon name="x" [size]="20" />
             </button>
           </div>
         </div>
@@ -55,6 +55,7 @@ import { UiIcon } from './ui-icon';
         <!-- Scrollable Body -->
         <div
           #scrollBody
+          (focusin)="onFocusIn($event)"
           (touchstart)="onTouchStart($event)"
           (touchmove)="onTouchMove($event)"
           (touchend)="onTouchEnd()"
@@ -86,7 +87,7 @@ import { UiIcon } from './ui-icon';
         </div>
 
         <!-- Optional Footer -->
-        <div class="px-4 sm:px-6 pt-3 pb-5 pb-safe border-t border-slate-100 dark:border-white/[0.06] bg-white/90 dark:bg-[#131A2E]/95 shrink-0 empty:hidden">
+        <div class="px-4 sm:px-6 pt-3 pb-4 pb-safe border-t border-slate-100 dark:border-white/[0.06] bg-white/95 dark:bg-[#131A2E]/95 shrink-0 empty:hidden">
           <ng-content select="[sheet-footer]" />
         </div>
       </div>
@@ -121,8 +122,19 @@ export class UiBottomSheet {
         : this.size() === 'lg'
           ? 'sm:max-w-xl'
           : 'sm:max-w-lg';
-    return `relative z-10 lj-sheet-enter w-full ${maxW} bg-white dark:bg-[#131A2E] border-t sm:border border-slate-200/80 dark:border-white/[0.06] rounded-t-3xl sm:rounded-3xl shadow-[var(--lj-shadow-float)] max-h-[92dvh] flex flex-col overflow-hidden`;
+    return `relative z-10 lj-sheet-enter w-full ${maxW} bg-white dark:bg-[#131A2E] border-t sm:border border-slate-200/80 dark:border-white/[0.06] rounded-t-3xl sm:rounded-3xl shadow-[var(--lj-shadow-float)] max-h-[90dvh] flex flex-col overflow-hidden`;
   });
+
+  onFocusIn(event: FocusEvent) {
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    const tag = target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      setTimeout(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 240);
+    }
+  }
 
   onTouchStart(event: TouchEvent) {
     if (!this.pullToRefresh() || this.refreshing()) return;

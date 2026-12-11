@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output } from '@angular/core';
 import { UiIcon, UiIconName } from './ui-icon';
 
 export type ChipTone = 'indigo' | 'gold' | 'emerald' | 'amber' | 'rose' | 'cyan' | 'orange' | 'pink' | 'teal' | 'slate';
@@ -8,27 +8,57 @@ export type ChipTone = 'indigo' | 'gold' | 'emerald' | 'amber' | 'rose' | 'cyan'
   selector: 'app-ui-chip',
   imports: [UiIcon],
   template: `
-    <button type="button" (click)="clicked.emit($event)" [class]="chipClass()">
+    <button type="button" (click)="onTap($event)" [class]="chipClass()">
       @if (icon()) {
-        <app-ui-icon [name]="icon()!" [size]="14" />
+        <app-ui-icon [name]="icon()!" [size]="15" />
       }
       <ng-content />
     </button>
-  `
+  `,
+  host: {
+    class: 'snap-center shrink-0'
+  }
 })
 export class UiChip {
+  private el = inject(ElementRef<HTMLElement>);
+  private initialized = false;
+
   active = input<boolean>(false);
   tone = input<ChipTone>('indigo');
   icon = input<UiIconName | null>(null);
 
   clicked = output<MouseEvent>();
 
+  constructor() {
+    effect(() => {
+      const isActive = this.active();
+      if (!this.initialized) {
+        this.initialized = true;
+        return;
+      }
+      if (isActive) {
+        this.centerInScroller();
+      }
+    });
+  }
+
+  onTap(event: MouseEvent) {
+    this.clicked.emit(event);
+    this.centerInScroller();
+  }
+
+  private centerInScroller() {
+    const button = this.el.nativeElement.querySelector('button');
+    const target = button ?? this.el.nativeElement;
+    target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+
   chipClass = computed(() => {
     const base =
-      'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap shrink-0 min-h-[40px] transition duration-150 active:scale-[0.97] cursor-pointer';
+      'inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl text-[13px] font-semibold whitespace-nowrap shrink-0 min-h-[48px] transition duration-150 active:scale-[0.97] cursor-pointer';
 
     if (!this.active()) {
-      return `${base} bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/15`;
+      return `${base} bg-white dark:bg-[#131A2E] text-slate-700 dark:text-slate-200 border border-slate-200/90 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/15`;
     }
 
     switch (this.tone()) {
@@ -49,7 +79,7 @@ export class UiChip {
       case 'teal':
         return `${base} bg-teal-500 text-white border border-teal-500 shadow-xs`;
       case 'slate':
-        return `${base} bg-slate-200/90 dark:bg-white/[0.1] text-slate-700 dark:text-slate-200 border border-slate-300/80 dark:border-white/10 shadow-xs`;
+        return `${base} bg-slate-200/90 dark:bg-white/[0.12] text-slate-800 dark:text-slate-100 border border-slate-300/80 dark:border-white/15 shadow-xs`;
       default:
         return `${base} lj-gradient-primary text-white border border-transparent shadow-[0_4px_12px_rgba(109,93,251,0.28)]`;
     }
