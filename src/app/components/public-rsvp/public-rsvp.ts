@@ -237,6 +237,12 @@ import { UiButton } from '../../ui/ui-button';
               </section>
             } @else {
               <section class="lj-card p-5 space-y-4">
+                @if (info.locked) {
+                  <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-xs font-bold text-amber-800 dark:text-amber-200 text-center">
+                    As confirmações deste evento foram encerradas.
+                  </div>
+                }
+
                 <div class="space-y-1">
                   <h2 class="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                     Você vai participar?
@@ -249,6 +255,38 @@ import { UiButton } from '../../ui/ui-button';
                 @if (submitError()) {
                   <div class="p-3 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/30 text-xs font-semibold text-[#EF4444] text-center">
                     {{ submitError() }}
+                  </div>
+                }
+
+                <!-- T-shirt Selection if hasShirt -->
+                @if (info.hasShirt) {
+                  <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-[#6D5DFB]/10 border border-[#6D5DFB]/25 space-y-3">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-bold text-[#6D5DFB] dark:text-indigo-300 flex items-center gap-1.5">
+                        <app-ui-icon name="shopping-bag" [size]="15" />
+                        Escolha o tamanho da camiseta
+                      </span>
+                      @if (info.shirtPrice && info.shirtPrice > 0) {
+                        <span class="font-extrabold text-slate-900 dark:text-white tabular-nums">
+                          R$ {{ info.shirtPrice.toFixed(2) }}
+                        </span>
+                      }
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                      @for (sz of (info.shirtSizes || ['PP', 'P', 'M', 'G', 'GG', 'XG', '2', '4', '6', '8', '10', '12', '14']); track sz) {
+                        <button
+                          type="button"
+                          (click)="selectedShirtSize.set(sz)"
+                          class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer"
+                          [class]="selectedShirtSize() === sz
+                            ? 'bg-[#6D5DFB] text-white shadow-xs'
+                            : 'bg-white dark:bg-[#131A2E] text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/[0.08] hover:border-[#6D5DFB]/50'"
+                        >
+                          {{ sz }}
+                        </button>
+                      }
+                    </div>
                   </div>
                 }
 
@@ -266,46 +304,48 @@ import { UiButton } from '../../ui/ui-button';
                 </div>
 
                 <!-- 3 Large Touch Buttons -->
-                <div class="grid grid-cols-1 gap-2.5">
-                  <button
-                    type="button"
-                    [disabled]="submitting() !== null"
-                    (click)="submitAnswer('confirmado')"
-                    class="w-full min-h-[56px] px-5 py-3.5 rounded-2xl bg-[#22C55E] hover:bg-emerald-600 text-white font-display font-extrabold text-base shadow-[0_8px_20px_rgba(34,197,94,0.28)] transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    @if (submitting() === 'confirmado') {
-                      <span>Salvando...</span>
-                    } @else {
-                      <span>✅ Vou</span>
-                    }
-                  </button>
+                @if (!info.locked) {
+                  <div class="grid grid-cols-1 gap-2.5">
+                    <button
+                      type="button"
+                      [disabled]="submitting() !== null"
+                      (click)="submitAnswer('confirmado')"
+                      class="w-full min-h-[56px] px-5 py-3.5 rounded-2xl bg-[#22C55E] hover:bg-emerald-600 text-white font-display font-extrabold text-base shadow-[0_8px_20px_rgba(34,197,94,0.28)] transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      @if (submitting() === 'confirmado') {
+                        <span>Salvando...</span>
+                      } @else {
+                        <span>✅ Vou</span>
+                      }
+                    </button>
 
-                  <button
-                    type="button"
-                    [disabled]="submitting() !== null"
-                    (click)="submitAnswer('talvez')"
-                    class="w-full min-h-[54px] px-5 py-3.5 rounded-2xl bg-sky-500/12 hover:bg-sky-500/20 border-2 border-sky-500/35 text-sky-700 dark:text-sky-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    @if (submitting() === 'talvez') {
-                      <span>Salvando...</span>
-                    } @else {
-                      <span>🤔 Talvez</span>
-                    }
-                  </button>
+                    <button
+                      type="button"
+                      [disabled]="submitting() !== null"
+                      (click)="submitAnswer('talvez')"
+                      class="w-full min-h-[54px] px-5 py-3.5 rounded-2xl bg-sky-500/12 hover:bg-sky-500/20 border-2 border-sky-500/35 text-sky-700 dark:text-sky-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      @if (submitting() === 'talvez') {
+                        <span>Salvando...</span>
+                      } @else {
+                        <span>🤔 Talvez</span>
+                      }
+                    </button>
 
-                  <button
-                    type="button"
-                    [disabled]="submitting() !== null"
-                    (click)="submitAnswer('nao_vai')"
-                    class="w-full min-h-[54px] px-5 py-3.5 rounded-2xl bg-[#EF4444]/10 hover:bg-[#EF4444]/18 border-2 border-[#EF4444]/30 text-rose-700 dark:text-rose-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    @if (submitting() === 'nao_vai') {
-                      <span>Salvando...</span>
-                    } @else {
-                      <span>❌ Não vou</span>
-                    }
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      [disabled]="submitting() !== null"
+                      (click)="submitAnswer('nao_vai')"
+                      class="w-full min-h-[54px] px-5 py-3.5 rounded-2xl bg-[#EF4444]/10 hover:bg-[#EF4444]/18 border-2 border-[#EF4444]/30 text-rose-700 dark:text-rose-300 font-display font-extrabold text-base transition active:scale-[0.98] disabled:opacity-60 cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      @if (submitting() === 'nao_vai') {
+                        <span>Salvando...</span>
+                      } @else {
+                        <span>❌ Não vou</span>
+                      }
+                    </button>
+                  </div>
+                }
 
                 @if (editingAnswer() && info.rsvpStatus !== 'convidado') {
                   <button
@@ -346,6 +386,8 @@ export class PublicRsvpComponent {
   editingAnswer = signal(false);
 
   msgControl = new FormControl('', { nonNullable: true });
+  selectedShirtSize = signal<string>('P');
+  selectedShirtQty = signal<number>(1);
 
   isDarkActive = computed(() => {
     const mode = this.liderService.themeMode();
@@ -358,7 +400,7 @@ export class PublicRsvpComponent {
     const info = this.rsvp();
     if (!info) return false;
     if (this.editingAnswer()) return false;
-    return this.justSubmitted() || info.rsvpStatus !== 'convidado';
+    return this.justSubmitted() || (info.rsvpStatus !== 'convidado' && !info.locked);
   });
 
   constructor() {
@@ -387,6 +429,11 @@ export class PublicRsvpComponent {
     if (res.ok && res.data) {
       this.rsvp.set(res.data);
       this.msgControl.setValue(res.data.rsvpMessage || '');
+      if (res.data.selectedShirtSize) {
+        this.selectedShirtSize.set(res.data.selectedShirtSize);
+      } else if (res.data.shirtSizes?.length) {
+        this.selectedShirtSize.set(res.data.shirtSizes[1] || res.data.shirtSizes[0]);
+      }
     } else {
       this.rsvp.set(null);
       this.errorState.set(res);
@@ -406,10 +453,16 @@ export class PublicRsvpComponent {
     this.submitError.set(null);
     this.submitting.set(answer);
 
+    const info = this.rsvp();
+    const sizeToPass = answer === 'confirmado' && info?.hasShirt ? this.selectedShirtSize() : null;
+    const qtyToPass = answer === 'confirmado' && info?.hasShirt ? this.selectedShirtQty() : 1;
+
     const res = await this.eventsService.setPublicRsvp(
       this.token(),
       answer,
-      this.msgControl.value
+      this.msgControl.value,
+      sizeToPass,
+      qtyToPass
     );
 
     this.submitting.set(null);

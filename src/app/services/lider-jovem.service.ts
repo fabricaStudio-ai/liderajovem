@@ -28,7 +28,7 @@ export interface StatusHistoryEntry {
 
 export interface YouthCareSummary {
   youthId: string;
-  effectiveStatus: CareStatus;
+  effectiveStatus: CareStatus | null;
   autoStatus: CareStatus;
   statusMode: StatusMode;
   careReason?: string;
@@ -58,7 +58,7 @@ export interface Youth {
   guardianName?: string;
   observations?: string;
   active?: boolean;
-  careStatus?: CareStatus;
+  careStatus?: CareStatus | null;
   statusMode?: StatusMode;
   careReason?: string;
   lastContactAt?: string;
@@ -393,9 +393,10 @@ export class LiderJovemService {
       : prevYouth?.observations;
 
     const hasCareStatus = 'care_status' in y;
+    const rawCare = y['care_status'];
     const careStatus = hasCareStatus
-      ? this.normalizeCareStatus(y['care_status'])
-      : prevYouth?.careStatus;
+      ? (rawCare !== null && rawCare !== undefined && String(rawCare).trim() !== '' ? this.normalizeCareStatus(rawCare) : null)
+      : prevYouth?.careStatus ?? null;
 
     const hasStatusMode = 'status_mode' in y;
     const statusMode = hasStatusMode
@@ -737,7 +738,13 @@ export class LiderJovemService {
     }
     if (youth.careStatus !== undefined) {
       const col = this.resolveYouthCol(['care_status']);
-      if (col) payload[col] = youth.careStatus;
+      if (col) {
+        if (youth.careStatus === 'verde' || youth.careStatus === 'amarelo' || youth.careStatus === 'vermelho') {
+          payload[col] = youth.careStatus;
+        } else if (youth.careStatus === null) {
+          payload[col] = null;
+        }
+      }
     }
     if (youth.statusMode !== undefined) {
       const col = this.resolveYouthCol(['status_mode']);
@@ -842,6 +849,9 @@ export class LiderJovemService {
   }
 
   async addYouth(youth: Omit<Youth, 'id' | 'notes' | 'org_id'>): Promise<Youth> {
+    if (!youth.careStatus || !['verde', 'amarelo', 'vermelho'].includes(youth.careStatus)) {
+      throw new Error('Escolha o status do jovem');
+    }
     const org = this.supabaseService.currentOrg();
     const client = this.supabaseService.getClient();
     const cleanWhatsapp = normalizeWhatsAppDigits(youth.whatsapp);
@@ -850,7 +860,7 @@ export class LiderJovemService {
       ...youth,
       whatsapp: cleanWhatsapp,
       active: youth.active !== false,
-      careStatus: youth.careStatus || 'verde',
+      careStatus: youth.careStatus,
       statusMode: youth.statusMode || 'automatico',
       careReason: youth.careReason?.trim() || undefined,
       statusUpdatedAt: youth.statusUpdatedAt || nowIso
@@ -965,6 +975,9 @@ export class LiderJovemService {
   ) {
     if (this.supabaseService.userRole() === 'viewer') {
       throw new Error('Seu papel de visualização não permite alterar o status.');
+    }
+    if (!input.status || !['verde', 'amarelo', 'vermelho'].includes(input.status)) {
+      throw new Error('Escolha o status do jovem');
     }
     const youth = this.youths().find(y => y.id === youthId);
     if (!youth) {
@@ -1784,7 +1797,7 @@ export class LiderJovemService {
     this.saveToLocalStorage();
   }
 
-  private statusSeverity(status: CareStatus): number {
+  private statusSeverity(status: CareStatus | null | undefined): number {
     if (status === 'vermelho') return 2;
     if (status === 'amarelo') return 1;
     return 0;
@@ -1845,12 +1858,13 @@ export class LiderJovemService {
         autoStatus = 'amarelo';
       }
 
+      const isUnset = youth.careStatus === null || youth.careStatus === undefined || String(youth.careStatus).trim() === '';
       const statusMode: StatusMode = youth.statusMode === 'manual' ? 'manual' : 'automatico';
       const hasManualStored = statusMode === 'manual' && !!youth.careStatus;
-      const effectiveStatus: CareStatus = hasManualStored ? youth.careStatus! : autoStatus;
+      const effectiveStatus: CareStatus | null = isUnset ? null : (hasManualStored ? youth.careStatus! : autoStatus);
 
       const suggestedStatus: CareStatus | null =
-        hasManualStored && this.statusSeverity(autoStatus) > this.statusSeverity(effectiveStatus)
+        effectiveStatus !== null && hasManualStored && this.statusSeverity(autoStatus) > this.statusSeverity(effectiveStatus)
           ? autoStatus
           : null;
 
@@ -1939,12 +1953,14 @@ export class LiderJovemService {
     let verde = 0;
     let amarelo = 0;
     let vermelho = 0;
+    let semStatus = 0;
     for (const s of Object.values(summaries)) {
       if (s.effectiveStatus === 'verde') verde++;
       else if (s.effectiveStatus === 'amarelo') amarelo++;
-      else vermelho++;
+      else if (s.effectiveStatus === 'vermelho') vermelho++;
+      else semStatus++;
     }
-    return { verde, amarelo, vermelho };
+    return { verde, amarelo, vermelho, semStatus };
   });
 
   getYouthStatusHistory(youthId: string): StatusHistoryEntry[] {
@@ -1953,11 +1969,11 @@ export class LiderJovemService {
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
-  getCarsStatusMap(): Record<string, CareStatus> {
+  getCarsStatusMap(): Record<string, CareStatus | null> {
     const summaries = this.youthCareSummaries();
-    const result: Record<string, CareStatus> = {};
+    const result: Record<string, CareStatus | null> = {};
     for (const youth of this.activeYouths()) {
-      result[youth.id] = summaries[youth.id]?.effectiveStatus ?? 'verde';
+      result[youth.id] = summaries[youth.id]?.effectiveStatus ?? null;
     }
     return result;
   }

@@ -14,7 +14,7 @@ import { UiIcon, UiIconName } from './ui-icon';
   `
 })
 export class CareStatusBadge {
-  status = input.required<CareStatus>();
+  status = input<CareStatus | null | undefined>(null);
   compact = input<boolean>(false);
 
   label = computed(() => {
@@ -22,6 +22,7 @@ export class CareStatusBadge {
       case 'verde': return 'Bem';
       case 'amarelo': return 'Atenção';
       case 'vermelho': return 'Preocupante';
+      default: return 'Sem status';
     }
   });
 
@@ -30,6 +31,7 @@ export class CareStatusBadge {
       case 'verde': return 'check-circle-2';
       case 'amarelo': return 'clock';
       case 'vermelho': return 'alert-triangle';
+      default: return 'help-circle';
     }
   });
 
@@ -43,6 +45,8 @@ export class CareStatusBadge {
         return `${base} bg-[#F59E0B]/15 text-amber-700 dark:text-amber-300`;
       case 'vermelho':
         return `${base} bg-[#EF4444]/15 text-rose-700 dark:text-rose-300`;
+      default:
+        return `${base} bg-slate-200/80 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300`;
     }
   });
 }

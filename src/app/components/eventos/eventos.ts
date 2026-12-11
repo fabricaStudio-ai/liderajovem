@@ -17,6 +17,7 @@ import {
   AgendaEvent,
   AgendaEventStatus,
   AgendaEventType,
+  DEFAULT_SHIRT_SIZES,
   EventInvite,
   EventsService,
   InviteRsvpStatus,
@@ -38,8 +39,8 @@ import { UiBottomSheet } from '../../ui/ui-bottom-sheet';
 import { UiEmptyState } from '../../ui/ui-empty-state';
 import { UiChip } from '../../ui/ui-chip';
 
-type EventListFilter = 'proximos' | 'realizados' | 'cancelados';
-type EventDetailTab = 'painel' | 'convidados' | 'mensagens';
+type EventListFilter = 'abertos' | 'encerrados' | 'cancelados';
+type EventDetailTab = 'painel' | 'convidados' | 'camisetas' | 'mensagens';
 type GuestFilter = 'todos' | InviteRsvpStatus | 'faltam_autorizacao';
 type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
@@ -89,11 +90,11 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
       <!-- Filter Chips -->
       <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-        <app-ui-chip [active]="listFilter() === 'proximos'" tone="indigo" icon="calendar" (clicked)="listFilter.set('proximos')">
-          Próximos ({{ counts().proximos }})
+        <app-ui-chip [active]="listFilter() === 'abertos'" tone="emerald" icon="calendar" (clicked)="listFilter.set('abertos')">
+          Abertos ({{ counts().abertos }})
         </app-ui-chip>
-        <app-ui-chip [active]="listFilter() === 'realizados'" tone="emerald" icon="check-circle-2" (clicked)="listFilter.set('realizados')">
-          Realizados ({{ counts().realizados }})
+        <app-ui-chip [active]="listFilter() === 'encerrados'" tone="slate" icon="lock" (clicked)="listFilter.set('encerrados')">
+          Encerrados ({{ counts().encerrados }})
         </app-ui-chip>
         <app-ui-chip [active]="listFilter() === 'cancelados'" tone="rose" icon="x" (clicked)="listFilter.set('cancelados')">
           Cancelados ({{ counts().cancelados }})
@@ -106,7 +107,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
           variant="attendance"
           [title]="emptyTitle()"
           [description]="emptyDescription()"
-          [ctaLabel]="canEdit() && listFilter() === 'proximos' ? 'Criar primeiro evento' : null"
+          [ctaLabel]="canEdit() && listFilter() === 'abertos' ? 'Criar primeiro evento' : null"
           ctaIcon="plus"
           (ctaClick)="openCreateEventModal()"
         />
@@ -115,6 +116,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
           @for (ev of filteredEvents(); track ev.id) {
             @let stats = getStats(ev);
             @let dateBadge = getDateBadgeParts(ev.event_date);
+            @let evClosed = isClosed(ev);
             <div class="lj-card lj-card-hover p-5 flex flex-col justify-between gap-4">
               <div class="space-y-3.5">
                 <!-- Top Row: Date Block + Title + Badges -->
@@ -129,10 +131,27 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#6D5DFB]/12 text-[#6D5DFB] dark:text-indigo-300">
                         {{ ev.event_type }}
                       </span>
+                      @if (ev.status !== 'Cancelado') {
+                        <span
+                          class="px-2 py-0.5 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1"
+                          [class]="evClosed
+                            ? 'bg-slate-200/80 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300'
+                            : 'bg-[#22C55E]/15 text-emerald-700 dark:text-emerald-300'"
+                        >
+                          <app-ui-icon [name]="evClosed ? 'lock' : 'check-circle-2'" [size]="11" />
+                          <span>{{ evClosed ? 'Encerrado' : 'Aberto' }}</span>
+                        </span>
+                      }
                       <span [class]="statusPillClass(ev.status)">
                         {{ ev.status }}
                       </span>
-                      @if (ev.status !== 'Cancelado' && ev.status !== 'Realizado' && stats.daysUntil !== null) {
+                      @if (ev.has_shirt) {
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/12 text-[#6D5DFB] dark:text-indigo-300 inline-flex items-center gap-1">
+                          <app-ui-icon name="shirt" [size]="11" />
+                          <span>Camiseta</span>
+                        </span>
+                      }
+                      @if (!evClosed && stats.daysUntil !== null) {
                         <span
                           class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums"
                           [class]="stats.daysUntil === 0
@@ -177,9 +196,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                   @if (canEdit()) {
                     <button
                       type="button"
+                      [disabled]="evClosed"
                       (click)="openEditEventModal(ev)"
-                      class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer shrink-0"
-                      title="Editar evento"
+                      class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center transition cursor-pointer shrink-0 disabled:opacity-40 disabled:pointer-events-none"
+                      [title]="evClosed ? 'Evento encerrado (somente leitura)' : 'Editar evento'"
                       aria-label="Editar evento"
                     >
                       <app-ui-icon name="pencil" [size]="16" />
@@ -188,7 +208,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                 </div>
 
                 <!-- Urgent Alert Banner (Payment deadline < 3d or missing authorizations) -->
-                @if (stats.hasUrgentAlert && ev.status !== 'Cancelado' && ev.status !== 'Realizado') {
+                @if (stats.hasUrgentAlert && !evClosed) {
                   <div class="p-2.5 rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/30 flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200 font-semibold">
                     <app-ui-icon name="alert-triangle" [size]="15" iconClass="text-[#F59E0B] shrink-0" />
                     <span class="truncate">
@@ -226,11 +246,17 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               <!-- Card Footer Actions -->
               <div class="flex items-center gap-2 pt-1">
                 <app-ui-button variant="primary" size="sm" [fullWidth]="true" icon="users" (clicked)="openEventDetail(ev, 'convidados')">
-                  Gerenciar
+                  {{ evClosed ? 'Ver detalhes' : 'Gerenciar' }}
                 </app-ui-button>
-                <app-ui-button variant="emerald" size="sm" icon="send" (clicked)="openEventDetail(ev, 'mensagens')">
-                  Mensagens
-                </app-ui-button>
+                @if (!evClosed) {
+                  <app-ui-button variant="emerald" size="sm" icon="send" (clicked)="openEventDetail(ev, 'mensagens')">
+                    Mensagens
+                  </app-ui-button>
+                } @else if (ev.has_shirt) {
+                  <app-ui-button variant="outline" size="sm" icon="shirt" (clicked)="openEventDetail(ev, 'camisetas')">
+                    Camisetas
+                  </app-ui-button>
+                }
                 <button
                   type="button"
                   (click)="exportEventIcs(ev)"
@@ -331,6 +357,35 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               <label for="evDesc" class="lj-field-label">Descrição e detalhes</label>
             </div>
 
+            <!-- Registration Open / Closed Toggle -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between gap-3 text-xs">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <app-ui-icon
+                  [name]="eventForm.controls.registration_status.value === 'aberto' ? 'check-circle-2' : 'lock'"
+                  [size]="18"
+                  [iconClass]="eventForm.controls.registration_status.value === 'aberto' ? 'text-[#22C55E] shrink-0' : 'text-slate-400 shrink-0'"
+                />
+                <div class="min-w-0">
+                  <span class="font-bold text-slate-800 dark:text-slate-100 block">
+                    {{ eventForm.controls.registration_status.value === 'aberto' ? 'Confirmações abertas' : 'Confirmações encerradas' }}
+                  </span>
+                  <span class="text-[11px] text-slate-500 dark:text-slate-400 block">
+                    Controla se jovens ainda podem confirmar presença pelo link
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="toggleFormRegistrationStatus()"
+                class="px-3 py-1.5 rounded-xl font-bold text-[11px] border transition cursor-pointer shrink-0"
+                [class]="eventForm.controls.registration_status.value === 'aberto'
+                  ? 'bg-[#22C55E]/15 border-[#22C55E]/35 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-slate-200/80 dark:bg-white/[0.08] border-slate-300/60 dark:border-white/10 text-slate-700 dark:text-slate-300'"
+              >
+                {{ eventForm.controls.registration_status.value === 'aberto' ? 'Aberto' : 'Encerrado' }}
+              </button>
+            </div>
+
             <!-- Requires Authorization Toggle -->
             <label class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.06] cursor-pointer text-xs">
               <div class="flex items-center gap-2.5">
@@ -342,6 +397,72 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
               </div>
               <input type="checkbox" formControlName="requires_authorization" class="w-5 h-5 accent-[#6D5DFB] shrink-0" />
             </label>
+
+            <!-- T-Shirt Sale Toggle & Configuration -->
+            <div class="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-[#6D5DFB]/10 border border-[#6D5DFB]/25 space-y-3 text-xs">
+              <label class="flex items-center justify-between gap-3 cursor-pointer">
+                <div class="flex items-center gap-2.5">
+                  <app-ui-icon name="shirt" [size]="18" iconClass="text-[#6D5DFB] dark:text-indigo-300" />
+                  <div>
+                    <span class="font-bold text-slate-800 dark:text-slate-100 block">Vender camiseta neste evento</span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Permite escolher tamanho na confirmação e controlar entregas/pagamentos</span>
+                  </div>
+                </div>
+                <input type="checkbox" formControlName="has_shirt" class="w-5 h-5 accent-[#6D5DFB] shrink-0" />
+              </label>
+
+              @if (eventForm.controls.has_shirt.value) {
+                <div class="space-y-3 pt-2 border-t border-[#6D5DFB]/15">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="lj-field">
+                      <input id="evShirtPrice" type="number" step="0.01" min="0" formControlName="shirt_price" placeholder=" " class="lj-field-input tabular-nums" />
+                      <label for="evShirtPrice" class="lj-field-label">Valor da camiseta (R$)</label>
+                    </div>
+                    <div class="lj-field">
+                      <input id="evShirtDeadline" type="date" formControlName="shirt_deadline" class="lj-field-input" />
+                      <label for="evShirtDeadline" class="lj-field-label">Prazo para pedir camiseta</label>
+                    </div>
+                  </div>
+
+                  <div class="space-y-2">
+                    <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200 block">
+                      Tamanhos disponíveis (toque para ativar/desativar)
+                    </span>
+                    <div class="flex flex-wrap gap-1.5">
+                      @for (sz of allPresetShirtSizes(); track sz) {
+                        @let active = formShirtSizes().includes(sz);
+                        <button
+                          type="button"
+                          (click)="toggleFormShirtSize(sz)"
+                          class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition cursor-pointer"
+                          [class]="active
+                            ? 'bg-[#6D5DFB] border-[#6D5DFB] text-white'
+                            : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400'"
+                        >
+                          {{ sz }}
+                        </button>
+                      }
+                    </div>
+
+                    <div class="flex gap-2 pt-1">
+                      <input
+                        type="text"
+                        [formControl]="customShirtSizeControl"
+                        placeholder="Outro tamanho (ex.: XXG)"
+                        class="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        (click)="addCustomFormShirtSize()"
+                        class="px-3 py-1.5 rounded-xl bg-[#6D5DFB] text-white text-[11px] font-bold cursor-pointer shrink-0"
+                      >
+                        + Adicionar
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
 
             <!-- Financial Box Creation Option -->
             @if (!editingEventHasFinBox()) {
@@ -374,10 +495,12 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
         </app-ui-bottom-sheet>
       }
 
-      <!-- Bottom Sheet: Event Detail (Painel, Convidados, Mensagens) -->
+      <!-- Bottom Sheet: Event Detail (Painel, Convidados, Camisetas, Mensagens) -->
       @if (selectedEvent(); as ev) {
         @let stats = getStats(ev);
         @let invites = currentEventInvites();
+        @let evClosed = isClosed(ev);
+        @let canWriteEvent = canEdit() && !evClosed;
         <app-ui-bottom-sheet
           [title]="ev.title"
           [subtitle]="ev.event_type + ' · ' + formatDateBr(ev.event_date)"
@@ -387,54 +510,83 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
           (refreshed)="atualizarLista(ev.id)"
           (closed)="closeDetailModal()"
         >
-          <div sheet-header-actions class="flex items-center gap-1.5">
+          <div sheet-header-actions class="flex items-center gap-1">
             <button
               type="button"
               (click)="atualizarLista(ev.id)"
               [disabled]="invitesLoading()"
-              class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer disabled:opacity-50"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer disabled:opacity-50"
               title="Atualizar lista de convidados"
               aria-label="Atualizar lista de convidados"
             >
-              <app-ui-icon name="refresh-cw" [size]="16" [iconClass]="invitesLoading() ? 'animate-spin text-[#6D5DFB]' : ''" />
+              <app-ui-icon name="refresh-cw" [size]="15" [iconClass]="invitesLoading() ? 'animate-spin text-[#6D5DFB]' : ''" />
             </button>
             <button
               type="button"
               (click)="exportEventIcs(ev)"
-              class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer"
+              class="hidden sm:flex w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 items-center justify-center cursor-pointer"
               title="Exportar .ics"
               aria-label="Exportar para o calendário"
             >
-              <app-ui-icon name="download" [size]="17" />
+              <app-ui-icon name="download" [size]="16" />
             </button>
             @if (canEdit()) {
-              <app-ui-button variant="secondary" size="sm" icon="pencil" (clicked)="openEditEventModal(ev)">
-                Editar
+              <app-ui-button
+                variant="secondary"
+                size="sm"
+                icon="pencil"
+                [disabled]="evClosed"
+                (clicked)="openEditEventModal(ev)"
+              >
+                <span class="hidden sm:inline">Editar</span>
               </app-ui-button>
             }
             @if (isAdmin()) {
               <button
                 type="button"
                 (click)="askDeleteEvent(ev)"
-                class="w-9 h-9 rounded-full hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                class="w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
                 title="Excluir evento"
                 aria-label="Excluir evento"
               >
-                <app-ui-icon name="trash-2" [size]="17" />
+                <app-ui-icon name="trash-2" [size]="16" />
               </button>
             }
           </div>
 
           <div class="space-y-4">
+            <!-- Closed Event Read-Only Banner + Admin Reopen Button -->
+            @if (evClosed) {
+              <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2 min-w-0 flex-1 text-slate-700 dark:text-slate-200">
+                  <app-ui-icon name="lock" [size]="16" iconClass="text-slate-500 shrink-0" />
+                  <span class="font-semibold">
+                    Evento encerrado (somente leitura). Respostas, chamada, camisetas e caixa permanecem visíveis.
+                  </span>
+                </div>
+                @if (isAdmin() && ev.status !== 'Cancelado') {
+                  <app-ui-button
+                    variant="emerald"
+                    size="sm"
+                    icon="refresh-cw"
+                    [loading]="reopening()"
+                    (clicked)="reopenEvent(ev)"
+                  >
+                    Reabrir evento
+                  </app-ui-button>
+                }
+              </div>
+            }
+
             <!-- Sub-navigation inside Detail -->
-            <div class="flex bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl gap-1">
+            <div class="flex bg-slate-100 dark:bg-white/[0.04] p-1 rounded-2xl gap-1 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 (click)="selectDetailTab('convidados', ev.id)"
                 [class.bg-white]="detailTab() === 'convidados'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'convidados'"
                 [class.shadow-sm]="detailTab() === 'convidados'"
-                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+                class="flex-1 min-w-[92px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
               >
                 Convidados ({{ invites.length }})
               </button>
@@ -444,17 +596,29 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                 [class.bg-white]="detailTab() === 'painel'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'painel'"
                 [class.shadow-sm]="detailTab() === 'painel'"
-                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+                class="flex-1 min-w-[70px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
               >
                 Painel
               </button>
+              @if (ev.has_shirt) {
+                <button
+                  type="button"
+                  (click)="selectDetailTab('camisetas', ev.id)"
+                  [class.bg-white]="detailTab() === 'camisetas'"
+                  [class.dark:bg-[#1A2440]]="detailTab() === 'camisetas'"
+                  [class.shadow-sm]="detailTab() === 'camisetas'"
+                  class="flex-1 min-w-[84px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
+                >
+                  Camisetas
+                </button>
+              }
               <button
                 type="button"
                 (click)="selectDetailTab('mensagens', ev.id)"
                 [class.bg-white]="detailTab() === 'mensagens'"
                 [class.dark:bg-[#1A2440]]="detailTab() === 'mensagens'"
                 [class.shadow-sm]="detailTab() === 'mensagens'"
-                class="flex-1 py-2.5 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer"
+                class="flex-1 min-w-[84px] py-2.5 px-2 rounded-xl text-xs font-bold transition text-slate-800 dark:text-white cursor-pointer whitespace-nowrap"
               >
                 Mensagens
               </button>
@@ -573,6 +737,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         variant="gold"
                         size="sm"
                         icon="send"
+                        [disabled]="evClosed"
                         (clicked)="remindNonResponders(ev)"
                       >
                         Lembrar quem não respondeu ({{ stats.pendingResponseCount }})
@@ -585,10 +750,37 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       [loading]="openingAttendance()"
                       (clicked)="openEventAttendance(ev)"
                     >
-                      Fazer chamada do evento
+                      {{ evClosed ? 'Ver chamada do evento' : 'Fazer chamada do evento' }}
                     </app-ui-button>
                   </div>
                 </div>
+
+                <!-- Event Attendance Summary (if linked meeting has attendance) -->
+                @let attSummary = currentEventAttendanceSummary();
+                @if (attSummary.hasMeeting) {
+                  <div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <app-ui-icon name="clipboard-check" [size]="15" iconClass="text-[#22C55E]" />
+                        <span>Presença na chamada ({{ attSummary.presentNames.length }})</span>
+                      </span>
+                      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        {{ attSummary.meetingName }}
+                      </span>
+                    </div>
+                    @if (attSummary.presentNames.length === 0) {
+                      <p class="text-[11px] text-slate-400">Nenhuma presença marcada nesta chamada ainda.</p>
+                    } @else {
+                      <div class="flex flex-wrap gap-1.5">
+                        @for (pName of attSummary.presentNames; track pName) {
+                          <span class="px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                            {{ pName }}
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
 
                 <!-- RSVP Status Filtered List (with timestamp & youth message + manual marking) -->
                 <div class="space-y-2.5">
@@ -632,6 +824,11 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                                   @if (inv.rsvp_at) {
                                     <span>· {{ inv.rsvp_at | date:'dd/MM HH:mm' }}</span>
                                   }
+                                  @if (ev.has_shirt && inv.shirt_size) {
+                                    <span class="px-1.5 py-0.5 rounded-md bg-indigo-500/12 text-[#6D5DFB] dark:text-indigo-300 font-bold text-[10px]">
+                                      Camiseta {{ inv.shirt_size }} ({{ inv.shirt_qty || 1 }}x)
+                                    </span>
+                                  }
                                 </div>
                               </div>
                             </div>
@@ -656,13 +853,13 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           }
 
                           @if (canEdit()) {
-                            <div class="grid grid-cols-4 gap-1">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                               @for (opt of rsvpOptions; track opt.key) {
                                 <button
                                   type="button"
-                                  [disabled]="updatingInviteId() === inv.id"
+                                  [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
                                   (click)="setRsvp(inv, opt.key)"
-                                  class="py-1 px-1.5 rounded-xl text-[10px] font-bold transition cursor-pointer disabled:opacity-60 text-center truncate"
+                                  class="py-1.5 px-2 rounded-xl text-[10px] font-bold transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none text-center"
                                   [class]="inv.rsvp === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
                                 >
                                   {{ opt.label }}
@@ -737,7 +934,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                       Abrir no Caixa
                     </app-ui-button>
                   } @else if (canEdit()) {
-                    <app-ui-button variant="emerald" size="sm" icon="wallet" [loading]="creatingFinBox()" (clicked)="createFinancialBox(ev.id)">
+                    <app-ui-button variant="emerald" size="sm" icon="wallet" [disabled]="evClosed" [loading]="creatingFinBox()" (clicked)="createFinancialBox(ev.id)">
                       Criar caixa financeiro
                     </app-ui-button>
                   }
@@ -789,10 +986,10 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         Atualizar
                       </app-ui-button>
                       @if (canEdit()) {
-                        <app-ui-button variant="primary" size="sm" icon="users" (clicked)="inviteAllActive(ev.id)">
+                        <app-ui-button variant="primary" size="sm" icon="users" [disabled]="evClosed" (clicked)="inviteAllActive(ev.id)">
                           Todos ativos
                         </app-ui-button>
-                        <app-ui-button variant="outline" size="sm" icon="user-plus" (clicked)="openInvitePickerModal(ev.id)">
+                        <app-ui-button variant="outline" size="sm" icon="user-plus" [disabled]="evClosed" (clicked)="openInvitePickerModal(ev.id)">
                           Escolher
                         </app-ui-button>
                       }
@@ -894,9 +1091,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             @if (ev.requires_authorization) {
                               <button
                                 type="button"
-                                [disabled]="!canEdit()"
+                                [disabled]="!canWriteEvent"
                                 (click)="toggleAuthOk(inv)"
-                                class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer disabled:cursor-default"
+                                class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                                 [class]="inv.authorization_ok
                                   ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
                                   : 'bg-[#F59E0B]/15 text-amber-800 dark:text-amber-300 border border-[#F59E0B]/30'"
@@ -920,16 +1117,18 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                             @if (canEdit()) {
                               <button
                                 type="button"
+                                [disabled]="evClosed"
                                 (click)="openPersonalNoteModal(inv, y?.name || 'Jovem')"
-                                class="w-8 h-8 rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer"
+                                class="w-8 h-8 rounded-xl hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#6D5DFB] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                                 title="Recado pessoal ({recado})"
                               >
                                 <app-ui-icon name="file-text" [size]="14" />
                               </button>
                               <button
                                 type="button"
+                                [disabled]="evClosed"
                                 (click)="removeInvite(inv.id)"
-                                class="w-8 h-8 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                                class="w-8 h-8 rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-[#EF4444] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
                                 title="Remover convidado"
                               >
                                 <app-ui-icon name="x" [size]="14" />
@@ -952,13 +1151,13 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
 
                         <!-- One-tap RSVP Status Switcher (Writes directly to event_invites.rsvp) + Quick Payment -->
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="grid grid-cols-4 gap-1 flex-1 min-w-[240px]">
+                          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 flex-1 min-w-[200px]">
                             @for (opt of rsvpOptions; track opt.key) {
                               <button
                                 type="button"
-                                [disabled]="!canEdit() || updatingInviteId() === inv.id"
+                                [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
                                 (click)="setRsvp(inv, opt.key)"
-                                class="py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer disabled:cursor-default disabled:opacity-60 text-center truncate"
+                                class="py-1.5 px-2 rounded-xl text-[11px] font-bold transition cursor-pointer disabled:pointer-events-none disabled:opacity-45 text-center"
                                 [class]="inv.rsvp === opt.key ? opt.activeClass : 'bg-white dark:bg-[#131A2E] text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.06]'"
                               >
                                 {{ opt.label }}
@@ -969,8 +1168,9 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                           @if (canEdit() && ev.price_per_person > 0 && ev.fin_event_id && pay.status !== 'pago' && y) {
                             <button
                               type="button"
+                              [disabled]="evClosed"
                               (click)="markInvitePaid(ev, y)"
-                              class="px-2.5 py-1.5 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                              class="px-2.5 py-1.5 rounded-xl bg-[#22C55E] hover:bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-45 disabled:pointer-events-none"
                             >
                               <app-ui-icon name="check" [size]="13" />
                               <span>Marcar pago</span>
@@ -981,6 +1181,186 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                     }
                   </div>
                 }
+              </div>
+            }
+
+            <!-- TAB 2.5: CAMISETAS DO EVENTO -->
+            @if (detailTab() === 'camisetas' && ev.has_shirt) {
+              @let sStats = shirtStats();
+              <div class="space-y-4 text-xs">
+                <!-- Totals & Financial Summary -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div class="p-3 rounded-2xl bg-[#6D5DFB]/10 border border-[#6D5DFB]/25">
+                    <span class="text-[11px] font-semibold text-[#6D5DFB] dark:text-indigo-300 block">Total de peças</span>
+                    <span class="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ sStats.totalPieces }}
+                    </span>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06]">
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">Valor total</span>
+                    <span class="font-display text-lg font-extrabold text-slate-900 dark:text-white tabular-nums mt-0.5 block">
+                      {{ sStats.totalAmount | currency:'BRL':'symbol':'1.2-2' }}
+                    </span>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-[#22C55E]/10 border border-[#22C55E]/25">
+                    <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 block">Pago</span>
+                    <span class="font-display text-lg font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums mt-0.5 block">
+                      {{ sStats.paidAmount | currency:'BRL':'symbol':'1.2-2' }}
+                    </span>
+                  </div>
+                  <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25">
+                    <span class="text-[11px] font-semibold text-amber-800 dark:text-amber-300 block">Pendente · Retiradas</span>
+                    <span class="font-display text-sm font-extrabold text-slate-900 dark:text-white tabular-nums mt-1 block">
+                      {{ sStats.pendingAmount | currency:'BRL':'symbol':'1.2-2' }} · {{ sStats.pickedUpCount }}/{{ sStats.ordersCount }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Breakdown by Size -->
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <app-ui-icon name="shirt" [size]="15" iconClass="text-[#6D5DFB]" />
+                      <span>Quantidade por tamanho</span>
+                    </span>
+                    @if (ev.shirt_deadline) {
+                      <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Prazo: {{ formatDateBr(ev.shirt_deadline) }}
+                      </span>
+                    }
+                  </div>
+                  @if (sStats.bySizeList.length === 0) {
+                    <p class="text-[11px] text-slate-400">Nenhum pedido de camiseta selecionado ainda.</p>
+                  } @else {
+                    <div class="flex flex-wrap gap-2">
+                      @for (entry of sStats.bySizeList; track entry.size) {
+                        <span class="px-3 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] font-extrabold text-slate-800 dark:text-white tabular-nums">
+                          {{ entry.size }}: <span class="text-[#6D5DFB] dark:text-indigo-300">{{ entry.count }}</span>
+                        </span>
+                      }
+                    </div>
+                  }
+
+                  <!-- Share & Charge Actions -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <app-ui-button
+                      variant="outline"
+                      size="sm"
+                      icon="share-2"
+                      [fullWidth]="true"
+                      (clicked)="shareShirtSummaryWhatsApp(ev)"
+                    >
+                      Compartilhar resumo por tamanho
+                    </app-ui-button>
+                    <app-ui-button
+                      variant="gold"
+                      size="sm"
+                      icon="banknote"
+                      [fullWidth]="true"
+                      [disabled]="evClosed"
+                      (clicked)="openChargeShirtsMessages(ev)"
+                    >
+                      Cobrar camiseta
+                    </app-ui-button>
+                  </div>
+
+                  @if (clipboardFallbackText()) {
+                    <div class="p-3 rounded-2xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 space-y-1.5">
+                      <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-700 dark:text-slate-200">Texto para WhatsApp</span>
+                        <button type="button" (click)="clipboardFallbackText.set(null)" class="text-slate-400 text-xs cursor-pointer">Fechar</button>
+                      </div>
+                      <textarea readonly rows="4" class="w-full p-2 rounded-xl bg-slate-50 dark:bg-[#131A2E] text-xs">{{ clipboardFallbackText() }}</textarea>
+                    </div>
+                  }
+                </div>
+
+                <!-- Youth Shirt Orders List -->
+                <div class="space-y-2">
+                  @for (row of shirtOrdersRows(); track row.invite.id) {
+                    @let inv = row.invite;
+                    @let y = row.youth;
+                    @let qty = inv.shirt_qty || 1;
+                    @let rowTotal = (ev.shirt_price || 0) * qty;
+                    <div class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] space-y-2.5">
+                      <div class="flex items-start justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                          <app-ui-avatar [name]="y ? y.name : 'Jovem'" size="sm" tone="indigo" />
+                          <div class="min-w-0">
+                            <div class="font-bold text-slate-900 dark:text-white text-sm truncate">
+                              {{ y ? y.name : 'Jovem removido' }}
+                            </div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
+                              <span [class]="rsvpBadgeClass(inv.rsvp)">{{ rsvpLabel(inv.rsvp) }}</span>
+                              @if (inv.shirt_size) {
+                                <span>· Tam. <strong>{{ inv.shirt_size }}</strong> ({{ qty }}x)</span>
+                              } @else {
+                                <span class="text-amber-600 dark:text-amber-400">· Sem tamanho</span>
+                              }
+                              @if (rowTotal > 0) {
+                                <span>· {{ rowTotal | currency:'BRL':'symbol':'1.2-2' }}</span>
+                              }
+                            </div>
+                          </div>
+                        </div>
+
+                        @if (canEdit() && y && !inv.shirt_paid && !evClosed && inv.shirt_size) {
+                          <a
+                            [href]="buildChargeShirtUrl(ev, y, inv)"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="px-2.5 py-1.5 rounded-xl bg-[#22C55E]/15 hover:bg-[#22C55E]/25 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] inline-flex items-center gap-1 shrink-0"
+                          >
+                            <app-ui-icon name="message-circle" [size]="13" />
+                            <span>Cobrar</span>
+                          </a>
+                        }
+                      </div>
+
+                      <!-- Size Selector + Payment & Pickup 1-Tap Toggles -->
+                      <div class="flex flex-wrap items-center gap-2">
+                        <select
+                          [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
+                          [value]="inv.shirt_size || ''"
+                          (change)="updateInviteShirtSize(inv, $any($event.target).value)"
+                          aria-label="Tamanho da camiseta"
+                          class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#131A2E] border border-slate-200/80 dark:border-white/[0.08] text-xs font-bold text-slate-800 dark:text-white disabled:opacity-45"
+                        >
+                          <option value="">Sem tamanho</option>
+                          @for (sz of getAvailableShirtSizes(ev); track sz) {
+                            <option [value]="sz">Tam. {{ sz }}</option>
+                          }
+                        </select>
+
+                        <button
+                          type="button"
+                          [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
+                          (click)="toggleShirtPaid(inv)"
+                          class="px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 border transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                          [class]="inv.shirt_paid
+                            ? 'bg-[#22C55E] border-[#22C55E] text-white'
+                            : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'"
+                        >
+                          <app-ui-icon [name]="inv.shirt_paid ? 'check-circle-2' : 'banknote'" [size]="13" />
+                          <span>{{ inv.shirt_paid ? 'Pago' : 'Pagar' }}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          [disabled]="!canWriteEvent || updatingInviteId() === inv.id"
+                          (click)="toggleShirtPickedUp(inv)"
+                          class="px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 border transition cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                          [class]="inv.shirt_picked_up
+                            ? 'bg-[#6D5DFB] border-[#6D5DFB] text-white'
+                            : 'bg-white dark:bg-[#131A2E] border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'"
+                        >
+                          <app-ui-icon [name]="inv.shirt_picked_up ? 'check-square' : 'package'" [size]="13" />
+                          <span>{{ inv.shirt_picked_up ? 'Retirou' : 'Marcar retirada' }}</span>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
               </div>
             }
 
@@ -1037,7 +1417,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                   </div>
 
                   <!-- Clickable Placeholders -->
-                  @if (canEdit()) {
+                  @if (canWriteEvent) {
                     <div class="space-y-1.5">
                       <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
                         Toque para inserir campo automático no texto:
@@ -1061,7 +1441,7 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                     <textarea
                       #templateTextarea
                       formControlName="content"
-                      [readonly]="!canEdit()"
+                      [readonly]="!canWriteEvent"
                       rows="5"
                       class="w-full p-3.5 rounded-2xl bg-white dark:bg-[#0A0F1E] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white leading-relaxed focus:outline-none focus:border-[#6D5DFB]"
                       placeholder="Escreva a mensagem usando {nome}, {evento}, {data}, {hora}, {local}..."
@@ -1069,11 +1449,25 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                   </div>
 
                   @if (canEdit()) {
-                    <div class="flex flex-wrap gap-2">
-                      <app-ui-button variant="primary" size="sm" icon="check" [loading]="savingTemplate()" (clicked)="saveTemplate(ev.id, false)">
+                    <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+                      <app-ui-button
+                        variant="primary"
+                        size="sm"
+                        icon="check"
+                        [disabled]="evClosed"
+                        [loading]="savingTemplate()"
+                        (clicked)="saveTemplate(ev.id, false)"
+                      >
                         Salvar neste evento
                       </app-ui-button>
-                      <app-ui-button variant="outline" size="sm" icon="copy" [loading]="savingTemplate()" (clicked)="saveTemplate(ev.id, true)">
+                      <app-ui-button
+                        variant="outline"
+                        size="sm"
+                        icon="copy"
+                        [disabled]="evClosed"
+                        [loading]="savingTemplate()"
+                        (clicked)="saveTemplate(ev.id, true)"
+                      >
                         Salvar como modelo geral
                       </app-ui-button>
                     </div>
@@ -1174,26 +1568,32 @@ type QueueFilter = 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
                         {{ qItem.renderedMessage }}
                       </p>
 
-                      <div class="flex flex-wrap gap-2">
-                        <a
-                          [href]="qItem.whatsappUrl"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          (click)="onQueueWhatsAppClick(qItem.invite.id)"
-                          class="flex-1 py-2.5 px-4 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition min-h-[42px]"
-                        >
-                          <app-ui-icon name="message-circle" [size]="16" />
-                          <span>Abrir WhatsApp</span>
-                        </a>
+                      <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+                        @if (evClosed) {
+                          <app-ui-button variant="emerald" size="sm" icon="message-circle" [disabled]="true">
+                            Envio bloqueado (evento encerrado)
+                          </app-ui-button>
+                        } @else {
+                          <a
+                            [href]="qItem.whatsappUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            (click)="onQueueWhatsAppClick(qItem.invite.id)"
+                            class="w-full sm:flex-1 py-2.5 px-4 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition min-h-[42px]"
+                          >
+                            <app-ui-icon name="message-circle" [size]="16" />
+                            <span>Abrir WhatsApp</span>
+                          </a>
 
-                        @if (canEdit()) {
-                          <app-ui-button variant="primary" size="sm" icon="check" (clicked)="markQueueSentAndNext(qItem.invite.id)">
-                            Enviado e próximo
+                          @if (canEdit()) {
+                            <app-ui-button variant="primary" size="sm" icon="check" (clicked)="markQueueSentAndNext(qItem.invite.id)">
+                              Enviado e próximo
+                            </app-ui-button>
+                          }
+                          <app-ui-button variant="secondary" size="sm" icon="skip-forward" (clicked)="skipQueueNext()">
+                            Pular
                           </app-ui-button>
                         }
-                        <app-ui-button variant="secondary" size="sm" icon="skip-forward" (clicked)="skipQueueNext()">
-                          Pular
-                        </app-ui-button>
                       </div>
                     </div>
                   }
@@ -1410,12 +1810,13 @@ export class EventosComponent implements OnDestroy {
     { key: 'nao_vai', label: 'Não vai', activeClass: 'bg-[#EF4444] text-white' }
   ];
 
-  listFilter = signal<EventListFilter>('proximos');
+  listFilter = signal<EventListFilter>('abertos');
   showEventFormModal = signal(false);
   editingEventId = signal<string | null>(null);
   editingEventHasFinBox = signal(false);
   saving = signal(false);
   creatingFinBox = signal(false);
+  reopening = signal(false);
 
   selectedEventId = signal<string | null>(null);
   detailTab = signal<EventDetailTab>('convidados');
@@ -1423,6 +1824,10 @@ export class EventosComponent implements OnDestroy {
   panelRsvpFilter = signal<'todos' | InviteRsvpStatus>('confirmado');
   openingAttendance = signal(false);
   eventToDelete = signal<AgendaEvent | null>(null);
+
+  // Shirt sizes editor state inside Event Form
+  formShirtSizes = signal<string[]>([...DEFAULT_SHIRT_SIZES]);
+  customShirtSizeControl = new FormControl('', { nonNullable: true });
 
   // Fresh Supabase event_invites state & Realtime status for the open event screen
   eventInvitesFromDb = signal<EventInvite[]>([]);
@@ -1468,6 +1873,10 @@ export class EventosComponent implements OnDestroy {
     requires_authorization: new FormControl(false, { nonNullable: true }),
     max_capacity: new FormControl<number | null>(null),
     status: new FormControl<AgendaEventStatus>('Planejado', { nonNullable: true }),
+    registration_status: new FormControl<'aberto' | 'encerrado'>('aberto', { nonNullable: true }),
+    has_shirt: new FormControl(false, { nonNullable: true }),
+    shirt_price: new FormControl(0, { nonNullable: true }),
+    shirt_deadline: new FormControl('', { nonNullable: true }),
     create_fin_box: new FormControl(false, { nonNullable: true })
   });
 
@@ -1496,13 +1905,26 @@ export class EventosComponent implements OnDestroy {
     this.teardownEventRealtime();
   }
 
+  isClosed(ev: AgendaEvent): boolean {
+    return this.eventsService.isEventClosed(ev);
+  }
+
+  allPresetShirtSizes = computed(() => {
+    const merged = new Set([...DEFAULT_SHIRT_SIZES, ...this.formShirtSizes()]);
+    return Array.from(merged);
+  });
+
   counts = computed(() => {
     const all = this.eventsService.events();
-    return {
-      proximos: all.filter(e => e.status === 'Planejado' || e.status === 'Confirmado').length,
-      realizados: all.filter(e => e.status === 'Realizado').length,
-      cancelados: all.filter(e => e.status === 'Cancelado').length
-    };
+    let abertos = 0;
+    let encerrados = 0;
+    let cancelados = 0;
+    for (const e of all) {
+      if (e.status === 'Cancelado') cancelados += 1;
+      else if (this.eventsService.isEventClosed(e)) encerrados += 1;
+      else abertos += 1;
+    }
+    return { abertos, encerrados, cancelados };
   });
 
   upcomingEventsCount = computed(() => this.eventsService.upcomingEvents().length);
@@ -1510,9 +1932,9 @@ export class EventosComponent implements OnDestroy {
   filteredEvents = computed(() => {
     const f = this.listFilter();
     const list = this.eventsService.events().filter(e => {
-      if (f === 'proximos') return e.status === 'Planejado' || e.status === 'Confirmado';
-      if (f === 'realizados') return e.status === 'Realizado';
-      return e.status === 'Cancelado';
+      if (f === 'cancelados') return e.status === 'Cancelado';
+      if (f === 'encerrados') return e.status !== 'Cancelado' && this.eventsService.isEventClosed(e);
+      return e.status !== 'Cancelado' && !this.eventsService.isEventClosed(e);
     });
     return [...list].sort((a, b) => (a.event_date || '9999').localeCompare(b.event_date || '9999'));
   });
@@ -1530,6 +1952,69 @@ export class EventosComponent implements OnDestroy {
     return dbRows.length > 0 || !this.invitesLoading()
       ? dbRows
       : this.eventsService.getInvitesForEvent(ev.id);
+  });
+
+  currentEventAttendanceSummary = computed(() => {
+    const ev = this.selectedEvent();
+    if (!ev) return { hasMeeting: false, meetingName: '', presentNames: [] as string[] };
+    const meeting = this.liderService.meetings().find(m => m.agenda_event_id === ev.id);
+    if (!meeting) return { hasMeeting: false, meetingName: '', presentNames: [] as string[] };
+    const youthMap = new Map(this.liderService.youths().map(y => [y.id, y.name]));
+    const presentNames = this.liderService.attendance()
+      .filter(a => a.meetingId === meeting.id && a.present)
+      .map(a => youthMap.get(a.youthId) || 'Jovem')
+      .sort((a, b) => a.localeCompare(b));
+    return { hasMeeting: true, meetingName: meeting.name, presentNames };
+  });
+
+  shirtOrdersRows = computed(() => {
+    return this.currentEventGuestRows().filter(
+      r => Boolean(r.invite.shirt_size) || r.invite.rsvp === 'confirmado'
+    );
+  });
+
+  shirtStats = computed(() => {
+    const ev = this.selectedEvent();
+    const rows = this.currentEventGuestRows().filter(r => Boolean(r.invite.shirt_size) && r.invite.rsvp !== 'nao_vai');
+    const unitPrice = Number(ev?.shirt_price || 0);
+    const bySizeMap = new Map<string, number>();
+    let totalPieces = 0;
+    let totalAmount = 0;
+    let paidAmount = 0;
+    let pickedUpCount = 0;
+
+    for (const r of rows) {
+      const sz = r.invite.shirt_size!;
+      const qty = Math.max(1, Number(r.invite.shirt_qty || 1));
+      const rowVal = unitPrice * qty;
+      totalPieces += qty;
+      totalAmount += rowVal;
+      if (r.invite.shirt_paid) paidAmount += rowVal;
+      if (r.invite.shirt_picked_up) pickedUpCount += 1;
+      bySizeMap.set(sz, (bySizeMap.get(sz) || 0) + qty);
+    }
+
+    const orderRef = ev?.shirt_sizes?.length ? ev.shirt_sizes : DEFAULT_SHIRT_SIZES;
+    const bySizeList = Array.from(bySizeMap.entries())
+      .map(([size, count]) => ({ size, count }))
+      .sort((a, b) => {
+        const ia = orderRef.indexOf(a.size);
+        const ib = orderRef.indexOf(b.size);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.size.localeCompare(b.size);
+      });
+
+    return {
+      ordersCount: rows.length,
+      totalPieces,
+      totalAmount,
+      paidAmount,
+      pendingAmount: Math.max(0, totalAmount - paidAmount),
+      pickedUpCount,
+      bySizeList
+    };
   });
 
   guestRsvpCounts = computed(() => {
@@ -1781,17 +2266,45 @@ export class EventosComponent implements OnDestroy {
 
   emptyTitle(): string {
     const f = this.listFilter();
-    if (f === 'realizados') return 'Nenhum evento realizado';
+    if (f === 'encerrados') return 'Nenhum evento encerrado';
     if (f === 'cancelados') return 'Nenhum evento cancelado';
-    return 'Nenhum evento próximo cadastrado';
+    return 'Nenhum evento aberto cadastrado';
   }
 
   emptyDescription(): string {
     const f = this.listFilter();
-    if (f === 'proximos') {
-      return 'Organize retiros, passeios, cinemas e cultos especiais com lista de presença, autorizações e disparo no WhatsApp.';
+    if (f === 'abertos') {
+      return 'Organize retiros, passeios, cinemas e cultos especiais com lista de presença, camisetas e disparo no WhatsApp.';
     }
     return 'Os eventos com este status aparecerão aqui automaticamente.';
+  }
+
+  getAvailableShirtSizes(ev: AgendaEvent): string[] {
+    return ev.shirt_sizes && ev.shirt_sizes.length > 0 ? ev.shirt_sizes : DEFAULT_SHIRT_SIZES;
+  }
+
+  toggleFormRegistrationStatus() {
+    const cur = this.eventForm.controls.registration_status.value;
+    this.eventForm.controls.registration_status.setValue(cur === 'aberto' ? 'encerrado' : 'aberto');
+  }
+
+  toggleFormShirtSize(size: string) {
+    const current = this.formShirtSizes();
+    if (current.includes(size)) {
+      if (current.length <= 1) return;
+      this.formShirtSizes.set(current.filter(s => s !== size));
+    } else {
+      this.formShirtSizes.set([...current, size]);
+    }
+  }
+
+  addCustomFormShirtSize() {
+    const val = this.customShirtSizeControl.value.trim().toUpperCase();
+    if (!val) return;
+    if (!this.formShirtSizes().includes(val)) {
+      this.formShirtSizes.update(list => [...list, val]);
+    }
+    this.customShirtSizeControl.setValue('');
   }
 
   // --- Create / Edit Event Modal ---
@@ -1799,6 +2312,8 @@ export class EventosComponent implements OnDestroy {
     if (!this.canEdit()) return;
     this.editingEventId.set(null);
     this.editingEventHasFinBox.set(false);
+    this.formShirtSizes.set([...DEFAULT_SHIRT_SIZES]);
+    this.customShirtSizeControl.setValue('');
     this.eventForm.reset({
       title: '',
       event_type: 'Passeio',
@@ -1814,15 +2329,21 @@ export class EventosComponent implements OnDestroy {
       requires_authorization: false,
       max_capacity: null,
       status: 'Planejado',
+      registration_status: 'aberto',
+      has_shirt: false,
+      shirt_price: 0,
+      shirt_deadline: '',
       create_fin_box: false
     });
     this.showEventFormModal.set(true);
   }
 
   openEditEventModal(ev: AgendaEvent) {
-    if (!this.canEdit()) return;
+    if (!this.canEdit() || this.isClosed(ev)) return;
     this.editingEventId.set(ev.id);
     this.editingEventHasFinBox.set(Boolean(ev.fin_event_id));
+    this.formShirtSizes.set(ev.shirt_sizes?.length ? [...ev.shirt_sizes] : [...DEFAULT_SHIRT_SIZES]);
+    this.customShirtSizeControl.setValue('');
     this.eventForm.reset({
       title: ev.title,
       event_type: ev.event_type,
@@ -1838,6 +2359,10 @@ export class EventosComponent implements OnDestroy {
       requires_authorization: ev.requires_authorization,
       max_capacity: ev.max_capacity,
       status: ev.status,
+      registration_status: ev.registration_status === 'encerrado' ? 'encerrado' : 'aberto',
+      has_shirt: Boolean(ev.has_shirt),
+      shirt_price: Number(ev.shirt_price) || 0,
+      shirt_deadline: ev.shirt_deadline || '',
       create_fin_box: false
     });
     this.showEventFormModal.set(true);
@@ -1859,6 +2384,7 @@ export class EventosComponent implements OnDestroy {
       const editId = this.editingEventId();
       const rawCap = v.max_capacity !== null && String(v.max_capacity).trim() !== '' ? Number(v.max_capacity) : null;
       const capVal = rawCap && Number.isFinite(rawCap) && rawCap > 0 ? Math.floor(rawCap) : null;
+      const shirtSizes = this.formShirtSizes();
 
       if (editId) {
         await this.eventsService.updateEvent(editId, {
@@ -1875,7 +2401,12 @@ export class EventosComponent implements OnDestroy {
           description: v.description,
           requires_authorization: v.requires_authorization,
           max_capacity: capVal,
-          status: v.status
+          status: v.status,
+          registration_status: v.registration_status,
+          has_shirt: v.has_shirt,
+          shirt_price: v.has_shirt ? Math.max(0, Number(v.shirt_price) || 0) : 0,
+          shirt_deadline: v.has_shirt ? v.shirt_deadline : '',
+          shirt_sizes: shirtSizes
         });
         if (v.create_fin_box && !this.editingEventHasFinBox()) {
           try {
@@ -1905,6 +2436,11 @@ export class EventosComponent implements OnDestroy {
           requires_authorization: v.requires_authorization,
           max_capacity: capVal,
           status: v.status,
+          registration_status: v.registration_status,
+          has_shirt: v.has_shirt,
+          shirt_price: v.has_shirt ? Math.max(0, Number(v.shirt_price) || 0) : 0,
+          shirt_deadline: v.has_shirt ? v.shirt_deadline : '',
+          shirt_sizes: shirtSizes,
           fin_event_id: null
         });
         let finBoxWarning: string | null = null;
@@ -1929,6 +2465,20 @@ export class EventosComponent implements OnDestroy {
       this.toastService.error(err.message || 'Erro ao salvar evento.');
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  async reopenEvent(ev: AgendaEvent) {
+    if (!this.isAdmin() || this.reopening()) return;
+    this.reopening.set(true);
+    try {
+      await this.eventsService.reopenEvent(ev.id);
+      this.toastService.success('Evento reaberto por mais 1 dia!');
+    } catch (e: unknown) {
+      const err = e as { message?: string };
+      this.toastService.error(err.message || 'Não foi possível reabrir o evento.');
+    } finally {
+      this.reopening.set(false);
     }
   }
 
@@ -2144,7 +2694,8 @@ export class EventosComponent implements OnDestroy {
 
   // --- Financial Box Link ---
   async createFinancialBox(eventId: string) {
-    if (!this.canEdit()) return;
+    const ev = this.eventsService.events().find(e => e.id === eventId);
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     this.creatingFinBox.set(true);
     try {
       await this.eventsService.createFinancialBoxForEvent(eventId);
@@ -2165,7 +2716,7 @@ export class EventosComponent implements OnDestroy {
   }
 
   async markInvitePaid(ev: AgendaEvent, youth: Youth) {
-    if (!this.canEdit() || !ev.fin_event_id) return;
+    if (!this.canEdit() || this.isClosed(ev) || !ev.fin_event_id) return;
     try {
       await this.liderService.updateYouthPayment(ev.fin_event_id, youth.id, Number(ev.price_per_person) || 0);
       this.toastService.success(`Pagamento de ${youth.name.split(' ')[0]} registrado!`);
@@ -2177,7 +2728,8 @@ export class EventosComponent implements OnDestroy {
 
   // --- Invites & RSVP ---
   async inviteAllActive(eventId: string) {
-    if (!this.canEdit()) return;
+    const ev = this.eventsService.events().find(e => e.id === eventId);
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     const ids = this.liderService.activeYouths().map(y => y.id);
     if (ids.length === 0) {
       this.toastService.info('Nenhum jovem ativo cadastrado.');
@@ -2198,7 +2750,8 @@ export class EventosComponent implements OnDestroy {
   }
 
   openInvitePickerModal(eventId: string) {
-    if (!this.canEdit()) return;
+    const ev = this.eventsService.events().find(e => e.id === eventId);
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     this.pickerEventId.set(eventId);
     this.inviteSearchControl.setValue('');
     this.pickerSelectedIds.set(new Set());
@@ -2241,8 +2794,123 @@ export class EventosComponent implements OnDestroy {
     }
   }
 
+  async updateInviteShirtSize(inv: EventInvite, rawSize: string) {
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
+    this.updatingInviteId.set(inv.id);
+    try {
+      await this.eventsService.updateInvite(inv.id, { shirt_size: rawSize || null });
+      await this.atualizarLista(inv.event_id, { silent: true });
+      this.toastService.success('Tamanho atualizado!');
+    } catch (e: unknown) {
+      const msg = translateSupabaseError(e, 'Erro ao atualizar tamanho da camiseta.');
+      this.toastService.error(msg);
+    } finally {
+      this.updatingInviteId.set(null);
+    }
+  }
+
+  async toggleShirtPaid(inv: EventInvite) {
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
+    this.updatingInviteId.set(inv.id);
+    try {
+      await this.eventsService.updateInvite(inv.id, { shirt_paid: !inv.shirt_paid });
+      await this.atualizarLista(inv.event_id, { silent: true });
+    } catch (e: unknown) {
+      const msg = translateSupabaseError(e, 'Erro ao atualizar pagamento da camiseta.');
+      this.toastService.error(msg);
+    } finally {
+      this.updatingInviteId.set(null);
+    }
+  }
+
+  async toggleShirtPickedUp(inv: EventInvite) {
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
+    this.updatingInviteId.set(inv.id);
+    try {
+      await this.eventsService.updateInvite(inv.id, { shirt_picked_up: !inv.shirt_picked_up });
+      await this.atualizarLista(inv.event_id, { silent: true });
+    } catch (e: unknown) {
+      const msg = translateSupabaseError(e, 'Erro ao atualizar retirada da camiseta.');
+      this.toastService.error(msg);
+    } finally {
+      this.updatingInviteId.set(null);
+    }
+  }
+
+  async shareShirtSummaryWhatsApp(ev: AgendaEvent) {
+    const s = this.shirtStats();
+    const rows = this.currentEventGuestRows().filter(r => Boolean(r.invite.shirt_size) && r.invite.rsvp !== 'nao_vai');
+    const lines: string[] = [
+      `👕 *Camisetas - ${ev.title}*`,
+      `📦 Total de peças: *${s.totalPieces}*`,
+      ''
+    ];
+    for (const item of s.bySizeList) {
+      lines.push(`• ${item.size}: ${item.count}`);
+    }
+    if (ev.shirt_price && ev.shirt_price > 0) {
+      lines.push(
+        '',
+        `💰 Total: ${this.eventsService.formatCurrency(s.totalAmount)}`,
+        `✅ Pago: ${this.eventsService.formatCurrency(s.paidAmount)}`,
+        `⏳ Pendente: ${this.eventsService.formatCurrency(s.pendingAmount)}`
+      );
+    }
+    if (rows.length > 0) {
+      lines.push('', '*Pedidos:*');
+      for (const r of rows) {
+        const paidTag = r.invite.shirt_paid ? 'Pago' : 'Pendente';
+        const pickupTag = r.invite.shirt_picked_up ? ' · Retirou' : '';
+        lines.push(`• ${r.youth?.name || 'Jovem'} — ${r.invite.shirt_size} (${r.invite.shirt_qty || 1}x) [${paidTag}${pickupTag}]`);
+      }
+    }
+    const text = lines.join('\n');
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(text);
+        this.toastService.success('Resumo por tamanho copiado!');
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    this.clipboardFallbackText.set(text);
+  }
+
+  buildChargeShirtMessage(ev: AgendaEvent, youth: Youth, inv: EventInvite): string {
+    const firstName = youth.name.split(' ')[0];
+    const pix = this.liderService.pixSettings().pixKey || 'Solicite com a liderança';
+    const qty = Math.max(1, inv.shirt_qty || 1);
+    const amount = this.eventsService.formatCurrency((Number(ev.shirt_price) || 0) * qty);
+    const size = inv.shirt_size || 'a definir';
+    return `Oi, ${firstName}! Tudo bem? Passando sobre a camiseta do *${ev.title}*.\n👕 Tamanho: *${size}* (${qty}x)\n💰 Valor: *${amount}*\n📲 Chave Pix: ${pix}\nAssim que fizer o Pix, manda o comprovante aqui! 🙏`;
+  }
+
+  buildChargeShirtUrl(ev: AgendaEvent, youth: Youth, inv: EventInvite): string {
+    return this.eventsService.buildWhatsAppUrl(youth.whatsapp, this.buildChargeShirtMessage(ev, youth, inv));
+  }
+
+  openChargeShirtsMessages(ev: AgendaEvent) {
+    if (this.isClosed(ev)) return;
+    this.detailTab.set('mensagens');
+    this.selectedTemplateId.set('');
+    this.templateForm.reset({
+      template_type: 'cobranca',
+      title: 'Cobrança de camiseta',
+      content:
+        'Oi, {nome}! Tudo bem? Passando sobre a camiseta do *{evento}*.\n👕 Tamanho: *{tamanho}*\n💰 Valor: {valor}\n📲 Chave Pix: {pix}\nAssim que pagar, manda o comprovante aqui! 🙏'
+    });
+    this.templateTextSignal.set(this.templateForm.controls.content.value);
+    this.queueFilter.set('todos');
+    this.queueIndex.set(0);
+  }
+
   async setRsvp(inv: EventInvite, status: InviteRsvpStatus) {
-    if (!this.canEdit()) return;
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     this.updatingInviteId.set(inv.id);
     this.invitesError.set(null);
     try {
@@ -2261,7 +2929,8 @@ export class EventosComponent implements OnDestroy {
   }
 
   async toggleAuthOk(inv: EventInvite) {
-    if (!this.canEdit()) return;
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     try {
       await this.eventsService.updateInvite(inv.id, { authorization_ok: !inv.authorization_ok });
       await this.atualizarLista(inv.event_id, { silent: true });
@@ -2272,14 +2941,16 @@ export class EventosComponent implements OnDestroy {
   }
 
   openPersonalNoteModal(inv: EventInvite, youthName: string) {
-    if (!this.canEdit()) return;
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     this.editingNoteTarget.set({ inviteId: inv.id, youthName });
     this.personalNoteControl.setValue(inv.note || '');
   }
 
   async savePersonalNote() {
     const target = this.editingNoteTarget();
-    if (!target || !this.canEdit()) return;
+    const ev = this.selectedEvent();
+    if (!target || !this.canEdit() || (ev && this.isClosed(ev))) return;
     const evId = this.selectedEventId();
     try {
       await this.eventsService.updateInvite(target.inviteId, {
@@ -2297,7 +2968,8 @@ export class EventosComponent implements OnDestroy {
   }
 
   async removeInvite(inviteId: string) {
-    if (!this.canEdit()) return;
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     const evId = this.selectedEventId();
     try {
       await this.eventsService.removeInvite(inviteId);
@@ -2355,7 +3027,8 @@ export class EventosComponent implements OnDestroy {
   }
 
   async saveTemplate(eventId: string, asGeneral: boolean) {
-    if (!this.canEdit()) return;
+    const ev = this.eventsService.events().find(e => e.id === eventId);
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     if (this.templateForm.invalid) {
       this.toastService.error('Informe o título e o texto do modelo.');
       return;
@@ -2392,7 +3065,8 @@ export class EventosComponent implements OnDestroy {
   }
 
   onQueueWhatsAppClick(inviteId: string) {
-    if (!this.canEdit()) return;
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     this.pendingSentInviteId.set(inviteId);
   }
 
@@ -2422,7 +3096,8 @@ export class EventosComponent implements OnDestroy {
   }
 
   async markQueueSentAndNext(inviteId: string) {
-    if (!this.canEdit()) return;
+    const ev = this.selectedEvent();
+    if (!this.canEdit() || (ev && this.isClosed(ev))) return;
     this.pendingSentInviteId.set(null);
     await this.eventsService.updateInvite(inviteId, {
       message_sent_at: new Date().toISOString()

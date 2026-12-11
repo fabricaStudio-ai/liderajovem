@@ -395,7 +395,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 <p class="text-sm font-bold text-slate-900 dark:text-white text-center">
                   Já enviou a mensagem para {{ target.firstName }}?
                 </p>
-                <div class="flex gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <app-ui-button
                     variant="secondary"
                     size="sm"
@@ -409,11 +409,12 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                     <app-ui-button
                       variant="emerald"
                       size="sm"
+                      icon="check"
                       [fullWidth]="true"
                       [loading]="savingGreeting()"
                       (clicked)="confirmGreetingSent()"
                     >
-                      Sim, já enviei ✓
+                      Sim, já enviei
                     </app-ui-button>
                   } @else {
                     <app-ui-button variant="primary" size="sm" [fullWidth]="true" (clicked)="closeGreetingModal()">
@@ -426,7 +427,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
           </div>
 
           @if (!askedIfSent()) {
-            <div sheet-footer class="flex gap-3">
+            <div sheet-footer class="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
               <app-ui-button variant="secondary" size="md" [fullWidth]="true" (clicked)="closeGreetingModal()">
                 Cancelar
               </app-ui-button>
@@ -435,7 +436,7 @@ import { UiSwipeCard } from '../../ui/ui-swipe-card';
                 target="_blank"
                 rel="noopener noreferrer"
                 (click)="onOpenedWhatsApp()"
-                class="flex-1 py-3 px-4 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-2xl font-semibold text-sm shadow-[0_6px_16px_rgba(34,197,94,0.28)] flex items-center justify-center gap-2 min-h-[48px] transition active:scale-[0.97]"
+                class="w-full sm:flex-1 py-3 px-4 bg-[#22C55E] hover:bg-emerald-600 text-white rounded-2xl font-semibold text-sm shadow-[0_6px_16px_rgba(34,197,94,0.28)] flex items-center justify-center gap-2 min-h-[48px] transition active:scale-[0.97]"
               >
                 <app-ui-icon name="message-circle" [size]="18" />
                 <span>Abrir WhatsApp</span>

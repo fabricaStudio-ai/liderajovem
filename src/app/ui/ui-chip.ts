@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { UiIcon, UiIconName } from './ui-icon';
 
-export type ChipTone = 'indigo' | 'gold' | 'emerald' | 'amber' | 'rose' | 'cyan' | 'orange' | 'pink' | 'teal';
+export type ChipTone = 'indigo' | 'gold' | 'emerald' | 'amber' | 'rose' | 'cyan' | 'orange' | 'pink' | 'teal' | 'slate';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +48,8 @@ export class UiChip {
         return `${base} bg-pink-500 text-white border border-pink-500 shadow-xs`;
       case 'teal':
         return `${base} bg-teal-500 text-white border border-teal-500 shadow-xs`;
+      case 'slate':
+        return `${base} bg-slate-200/90 dark:bg-white/[0.1] text-slate-700 dark:text-slate-200 border border-slate-300/80 dark:border-white/10 shadow-xs`;
       default:
         return `${base} lj-gradient-primary text-white border border-transparent shadow-[0_4px_12px_rgba(109,93,251,0.28)]`;
     }

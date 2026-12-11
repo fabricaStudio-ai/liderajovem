@@ -44,8 +44,19 @@ export interface AgendaEvent {
   max_capacity: number | null;
   status: AgendaEventStatus;
   fin_event_id: string | null;
+  registration_status?: 'aberto' | 'encerrado';
+  reopened_until?: string | null;
+  has_shirt?: boolean;
+  shirt_price?: number;
+  shirt_deadline?: string;
+  shirt_sizes?: string[];
   created_at?: string;
 }
+
+export const DEFAULT_SHIRT_SIZES: string[] = [
+  'PP', 'P', 'M', 'G', 'GG', 'XG',
+  '2', '4', '6', '8', '10', '12', '14'
+];
 
 export interface EventInvite {
   id: string;
@@ -59,6 +70,10 @@ export interface EventInvite {
   token?: string | null;
   rsvp_msg: string | null;
   rsvp_at: string | null;
+  shirt_size?: string | null;
+  shirt_qty?: number;
+  shirt_paid?: boolean;
+  shirt_picked_up?: boolean;
   created_at?: string;
 }
 
@@ -84,6 +99,13 @@ export interface PublicRsvpData {
   rsvpMessage: string;
   respondedAt: string | null;
   canChangeAnswer: boolean;
+  hasShirt?: boolean;
+  shirtPrice?: number;
+  shirtDeadline?: string;
+  shirtSizes?: string[];
+  locked?: boolean;
+  selectedShirtSize?: string | null;
+  selectedShirtQty?: number;
 }
 
 export interface PublicRsvpResult {
@@ -160,7 +182,8 @@ export const MESSAGE_PLACEHOLDERS: { token: string; label: string }[] = [
   { token: '{pix}', label: 'Chave Pix' },
   { token: '{lider}', label: 'Líder' },
   { token: '{recado}', label: 'Recado pessoal' },
-  { token: '{link_confirmacao}', label: 'Link de confirmação' }
+  { token: '{link_confirmacao}', label: 'Link de confirmação' },
+  { token: '{tamanho}', label: 'Tamanho da camiseta' }
 ];
 
 const DEFAULT_TEMPLATES: {
@@ -215,6 +238,7 @@ export class EventsService implements OnDestroy {
   private localInviteMutations = new Map<string, number>();
 
   private activeDetailEventId = signal<string | null>(null);
+  private reopenedUntilMap = signal<Record<string, string>>({});
 
   events = signal<AgendaEvent[]>([]);
   invites = signal<EventInvite[]>([]);
@@ -225,7 +249,7 @@ export class EventsService implements OnDestroy {
   // Navigation intent (e.g., open a specific event's reminder queue from Home)
   requestedEventAction = signal<{
     eventId: string;
-    tab?: 'painel' | 'convidados' | 'mensagens';
+    tab?: 'painel' | 'convidados' | 'camisetas' | 'mensagens';
     templateType?: MessageTemplateType;
     queueFilter?: 'todos' | 'nao_respondeu' | 'nao_pagou' | 'confirmados';
     seq: number;
@@ -445,10 +469,46 @@ export class EventsService implements OnDestroy {
     return 'convite';
   }
 
+  todaySaoPauloYmd(): string {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  }
+
+  tomorrowSaoPauloYmd(): string {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  }
+
+  isEventClosed(event: AgendaEvent): boolean {
+    if (event.status === 'Cancelado' || event.status === 'Realizado') return true;
+    if (event.registration_status === 'encerrado') return true;
+    const todayStr = this.todaySaoPauloYmd();
+    const effectiveLimit = event.reopened_until || this.reopenedUntilMap()[event.id] || event.event_date;
+    if (!effectiveLimit) return false;
+    return todayStr > effectiveLimit;
+  }
+
+  async reopenEvent(eventId: string): Promise<AgendaEvent> {
+    if (!this.isAdmin()) throw new Error('Apenas administradores podem reabrir eventos.');
+    const tomorrow = this.tomorrowSaoPauloYmd();
+    this.reopenedUntilMap.update(m => ({ ...m, [eventId]: tomorrow }));
+    return this.updateEvent(eventId, {
+      registration_status: 'aberto',
+      reopened_until: tomorrow
+    });
+  }
+
   private mapEventRow(r: Record<string, unknown>, prev?: AgendaEvent): AgendaEvent {
     const hasFin = 'fin_event_id' in r || 'financial_event_id' in r;
     const rawFin = r['fin_event_id'] ?? r['financial_event_id'];
     const rawMax = r['max_capacity'] ?? r['capacity'] ?? r['vagas'];
+    const rawRegStatus = r['registration_status'] ?? r['reg_status'];
+    const registration_status = rawRegStatus === 'encerrado' ? 'encerrado' : 'aberto';
+    const reopened_until = String(r['reopened_until'] ?? r['reaberto_ate'] ?? prev?.reopened_until ?? '') || null;
+    const has_shirt = Boolean(r['has_shirt'] ?? r['vender_camiseta'] ?? prev?.has_shirt ?? false);
+    const shirt_price = Number(r['shirt_price'] ?? r['valor_camiseta'] ?? prev?.shirt_price ?? 0);
+    const shirt_deadline = String(r['shirt_deadline'] ?? r['prazo_camiseta'] ?? prev?.shirt_deadline ?? '');
+    const shirt_sizes = (r['shirt_sizes'] as string[]) || prev?.shirt_sizes || ['PP', 'P', 'M', 'G', 'GG', 'XG', '2', '4', '6', '8', '10', '12', '14'];
 
     return {
       id: String(r['id']),
@@ -468,6 +528,12 @@ export class EventsService implements OnDestroy {
       max_capacity: rawMax !== null && rawMax !== undefined && rawMax !== '' ? Number(rawMax) : prev?.max_capacity ?? null,
       status: this.normalizeEventStatus(r['status'] ?? prev?.status),
       fin_event_id: hasFin ? (rawFin ? String(rawFin) : null) : (prev?.fin_event_id ?? null),
+      registration_status,
+      reopened_until,
+      has_shirt,
+      shirt_price,
+      shirt_deadline,
+      shirt_sizes,
       created_at: r['created_at'] ? String(r['created_at']) : prev?.created_at
     };
   }
@@ -509,6 +575,10 @@ export class EventsService implements OnDestroy {
       : (prev?.rsvp_at ?? null);
 
     const rawRsvp = r['rsvp'] ?? r['rsvp_status'] ?? r['status'];
+    const shirt_size = r['shirt_size'] !== undefined ? (r['shirt_size'] ? String(r['shirt_size']) : null) : (prev?.shirt_size ?? null);
+    const shirt_qty = Number(r['shirt_qty'] ?? r['quantity'] ?? prev?.shirt_qty ?? 1);
+    const shirt_paid = Boolean(r['shirt_paid'] ?? prev?.shirt_paid ?? false);
+    const shirt_picked_up = Boolean(r['shirt_picked_up'] ?? prev?.shirt_picked_up ?? false);
 
     return {
       id: String(r['id']),
@@ -522,6 +592,10 @@ export class EventsService implements OnDestroy {
       token,
       rsvp_msg: rsvpMsg,
       rsvp_at: rsvpAt,
+      shirt_size,
+      shirt_qty,
+      shirt_paid,
+      shirt_picked_up,
       created_at: r['created_at'] ? String(r['created_at']) : prev?.created_at
     };
   }
@@ -775,6 +849,12 @@ export class EventsService implements OnDestroy {
       }
     }
     if ('fin_event_id' in input) setIf(input.fin_event_id ?? null, ['fin_event_id', 'financial_event_id']);
+    if (input.registration_status !== undefined) setIf(input.registration_status, ['registration_status', 'reg_status']);
+    if (input.reopened_until !== undefined) setIf(input.reopened_until, ['reopened_until', 'reaberto_ate']);
+    if (input.has_shirt !== undefined) setIf(input.has_shirt, ['has_shirt', 'vender_camiseta']);
+    if (input.shirt_price !== undefined) setIf(Math.max(0, Number(input.shirt_price) || 0), ['shirt_price', 'valor_camiseta']);
+    if (input.shirt_deadline !== undefined) setIf(input.shirt_deadline || null, ['shirt_deadline', 'prazo_camiseta']);
+    if (input.shirt_sizes !== undefined) setIf(input.shirt_sizes, ['shirt_sizes', 'tamanhos_camiseta']);
 
     if (opts?.creatorCol) {
       const userId = this.supabaseService.currentUser()?.id;
@@ -1198,7 +1278,7 @@ export class EventsService implements OnDestroy {
 
   async updateInvite(
     inviteId: string,
-    patch: Partial<Pick<EventInvite, 'rsvp' | 'authorization_ok' | 'note' | 'message_sent_at' | 'rsvp_msg' | 'rsvp_at'>>
+    patch: Partial<Pick<EventInvite, 'rsvp' | 'authorization_ok' | 'note' | 'message_sent_at' | 'rsvp_msg' | 'rsvp_at' | 'shirt_size' | 'shirt_qty' | 'shirt_paid' | 'shirt_picked_up'>>
   ) {
     if (!this.canEdit()) throw new Error('Visualizadores não podem alterar convites.');
     const orgId = this.getOrgId();
@@ -1248,6 +1328,22 @@ export class EventsService implements OnDestroy {
         if ('rsvp_at' in mergedPatch) {
           const col = this.resolveCol('event_invites', ['rsvp_at', 'responded_at', 'answered_at', 'rsvp_updated_at']);
           if (col) payload[col] = mergedPatch.rsvp_at;
+        }
+        if ('shirt_size' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['shirt_size', 'tamanho_camiseta', 'tamanho']);
+          if (col) payload[col] = mergedPatch.shirt_size;
+        }
+        if ('shirt_qty' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['shirt_qty', 'quantidade_camiseta', 'quantity']);
+          if (col) payload[col] = mergedPatch.shirt_qty;
+        }
+        if ('shirt_paid' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['shirt_paid', 'camiseta_paga']);
+          if (col) payload[col] = mergedPatch.shirt_paid;
+        }
+        if ('shirt_picked_up' in mergedPatch) {
+          const col = this.resolveCol('event_invites', ['shirt_picked_up', 'camiseta_retirada', 'picked_up']);
+          if (col) payload[col] = mergedPatch.shirt_picked_up;
         }
 
         if (Object.keys(payload).length === 0) break;
@@ -1520,7 +1616,8 @@ export class EventsService implements OnDestroy {
       '{pix}': pixStr,
       '{lider}': leaderName,
       '{recado}': personalNote,
-      '{link_confirmacao}': confirmLink
+      '{link_confirmacao}': confirmLink,
+      '{tamanho}': invite?.shirt_size || 'P'
     };
 
     let result = templateText || '';
@@ -1695,6 +1792,16 @@ export class EventsService implements OnDestroy {
     const rawRespondedAt =
       row['rsvp_at'] ?? row['responded_at'] ?? row['answered_at'] ?? invObj?.['rsvp_at'] ?? invObj?.['responded_at'] ?? null;
 
+    const hasShirt = Boolean(row['has_shirt'] ?? evObj?.['has_shirt'] ?? row['vender_camiseta'] ?? false);
+    const shirtPrice = Number(row['shirt_price'] ?? evObj?.['shirt_price'] ?? row['valor_camiseta'] ?? 0);
+    const shirtDeadline = String(row['shirt_deadline'] ?? evObj?.['shirt_deadline'] ?? '') || undefined;
+    const shirtSizes = (row['shirt_sizes'] ?? evObj?.['shirt_sizes'] ?? ['PP', 'P', 'M', 'G', 'GG', 'XG', '2', '4', '6', '8', '10', '12', '14']) as string[];
+    const regStatusClosed = row['registration_status'] === 'encerrado' || evObj?.['registration_status'] === 'encerrado';
+    const lockedRaw = Boolean(row['locked'] || row['closed'] || regStatusClosed);
+    const locked = Boolean(lockedRaw || isExplicitlyEnded || isPastDate);
+    const selectedShirtSize = String(row['shirt_size'] ?? invObj?.['shirt_size'] ?? '') || null;
+    const selectedShirtQty = Number(row['shirt_qty'] ?? invObj?.['shirt_qty'] ?? 1) || 1;
+
     return {
       ok: true,
       data: {
@@ -1716,7 +1823,14 @@ export class EventsService implements OnDestroy {
         rsvpStatus: this.normalizeRsvpStatus(rawAnswer),
         rsvpMessage: rawMsg ? String(rawMsg).trim() : '',
         respondedAt: rawRespondedAt ? String(rawRespondedAt) : null,
-        canChangeAnswer: row['can_change'] !== false
+        canChangeAnswer: row['can_change'] !== false && !locked,
+        hasShirt,
+        shirtPrice,
+        shirtDeadline,
+        shirtSizes,
+        locked,
+        selectedShirtSize,
+        selectedShirtQty
       }
     };
   }
@@ -1765,7 +1879,7 @@ export class EventsService implements OnDestroy {
     }
   }
 
-  async setPublicRsvp(token: string, answer: PublicRsvpAnswer, msg: string): Promise<PublicRsvpResult> {
+  async setPublicRsvp(token: string, answer: PublicRsvpAnswer, msg: string, pSize?: string | null, pQty?: number): Promise<PublicRsvpResult> {
     const cleanToken = (token || '').trim();
     if (!cleanToken) {
       return {
@@ -1786,11 +1900,14 @@ export class EventsService implements OnDestroy {
 
     try {
       const cleanMsg = (msg || '').trim();
-      const { data, error } = await client.rpc('rsvp_set', {
+      const rpcArgs: Record<string, unknown> = {
         t: cleanToken,
         answer,
         msg: cleanMsg || null
-      });
+      };
+      if (pSize) rpcArgs['p_size'] = pSize;
+      if (pQty !== undefined) rpcArgs['p_qty'] = pQty;
+      const { data, error } = await client.rpc('rsvp_set', rpcArgs);
 
       if (error) {
         return { ok: false, ...this.classifyPublicError(error.message || '', error.code) };
@@ -1904,10 +2021,9 @@ export class EventsService implements OnDestroy {
   }
 
   upcomingEvents = computed(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
     return [...this.events()]
       .filter(e => e.status === 'Planejado' || e.status === 'Confirmado')
-      .filter(e => !e.event_date || e.event_date >= todayStr)
+      .filter(e => !this.isEventClosed(e))
       .sort((a, b) => (a.event_date || '9999').localeCompare(b.event_date || '9999'));
   });
 

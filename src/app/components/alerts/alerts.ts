@@ -490,22 +490,25 @@ export class AlertsComponent {
     return Math.round((counts[status] / total) * 100);
   }
 
-  avatarTone(status: CareStatus): AvatarTone {
+  avatarTone(status: CareStatus | null | undefined): AvatarTone {
     if (status === 'verde') return 'emerald';
     if (status === 'amarelo') return 'amber';
-    return 'rose';
+    if (status === 'vermelho') return 'rose';
+    return 'slate';
   }
 
-  statusDotClass(status: CareStatus): string {
+  statusDotClass(status: CareStatus | null | undefined): string {
     if (status === 'verde') return 'bg-[#22C55E]';
     if (status === 'amarelo') return 'bg-[#F59E0B]';
-    return 'bg-[#EF4444]';
+    if (status === 'vermelho') return 'bg-[#EF4444]';
+    return 'bg-slate-400';
   }
 
-  statusWord(status: CareStatus): string {
+  statusWord(status: CareStatus | null | undefined): string {
     if (status === 'verde') return 'Bem';
     if (status === 'amarelo') return 'Atenção';
-    return 'Preocupante';
+    if (status === 'vermelho') return 'Preocupante';
+    return 'Sem status';
   }
 
   formatContactDays(days: number | null): string {

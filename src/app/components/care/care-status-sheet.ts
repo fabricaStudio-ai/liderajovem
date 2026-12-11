@@ -8,6 +8,7 @@ import { UiButton } from '../../ui/ui-button';
 import { UiIcon } from '../../ui/ui-icon';
 import { UiAvatar, AvatarTone } from '../../ui/ui-avatar';
 import { UiChip } from '../../ui/ui-chip';
+import { CareStatusLegendSheet } from '../../ui/care-status-legend-sheet';
 
 const CARE_REASON_CHIPS = [
   'Faltas',
@@ -21,7 +22,7 @@ const CARE_REASON_CHIPS = [
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-care-status-sheet',
-  imports: [CommonModule, ReactiveFormsModule, UiBottomSheet, UiButton, UiIcon, UiAvatar, UiChip],
+  imports: [CommonModule, ReactiveFormsModule, UiBottomSheet, UiButton, UiIcon, UiAvatar, UiChip, CareStatusLegendSheet],
   template: `
     <app-ui-bottom-sheet
       title="Status de Cuidado"
@@ -49,50 +50,74 @@ const CARE_REASON_CHIPS = [
       }
 
       <!-- 3 Big Status Options -->
-      <div class="space-y-2">
-        <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Escolha o status atual
-        </span>
-        <div class="grid grid-cols-3 gap-2.5">
+      <div
+        class="space-y-2.5 p-3 rounded-2xl border transition"
+        [class]="statusError()
+          ? 'border-[#EF4444] bg-[#EF4444]/5'
+          : 'border-transparent'"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Escolha o status atual
+          </span>
+          <button
+            type="button"
+            (click)="showLegendSheet.set(true)"
+            aria-label="Ver legenda dos status"
+            class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] text-[11px] font-bold text-[#6D5DFB] dark:text-indigo-300 hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer"
+          >
+            <app-ui-icon name="info" [size]="13" />
+            <span>Legenda</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
           <button
             type="button"
             (click)="selectStatus('verde')"
-            class="p-3.5 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[86px] justify-center"
+            class="p-2.5 sm:p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[108px] justify-start"
             [class]="selectedStatus() === 'verde'
               ? 'bg-[#22C55E] border-[#22C55E] text-white shadow-[0_8px_20px_rgba(34,197,94,0.3)]'
               : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#22C55E]/60'"
           >
-            <app-ui-icon name="check-circle-2" [size]="22" [iconClass]="selectedStatus() === 'verde' ? 'text-white' : 'text-[#22C55E]'" />
-            <span class="text-xs font-extrabold">Bem</span>
-            <span class="text-[10px] opacity-80">Verde</span>
+            <app-ui-icon name="check-circle-2" [size]="20" [iconClass]="selectedStatus() === 'verde' ? 'text-white' : 'text-[#22C55E]'" />
+            <span class="text-xs font-extrabold">Verde · Bem</span>
+            <span class="text-[10px] leading-snug opacity-85">frequente e sem preocupações.</span>
           </button>
 
           <button
             type="button"
             (click)="selectStatus('amarelo')"
-            class="p-3.5 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[86px] justify-center"
+            class="p-2.5 sm:p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[108px] justify-start"
             [class]="selectedStatus() === 'amarelo'
               ? 'bg-[#F59E0B] border-[#F59E0B] text-slate-950 shadow-[0_8px_20px_rgba(245,158,11,0.3)]'
               : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#F59E0B]/60'"
           >
-            <app-ui-icon name="clock" [size]="22" [iconClass]="selectedStatus() === 'amarelo' ? 'text-slate-950' : 'text-[#F59E0B]'" />
-            <span class="text-xs font-extrabold">Atenção</span>
-            <span class="text-[10px] opacity-80">Amarelo</span>
+            <app-ui-icon name="clock" [size]="20" [iconClass]="selectedStatus() === 'amarelo' ? 'text-slate-950' : 'text-[#F59E0B]'" />
+            <span class="text-xs font-extrabold">Amarelo · Atenção</span>
+            <span class="text-[10px] leading-snug opacity-85">faltou ou deu sinais de afastamento, vale um contato.</span>
           </button>
 
           <button
             type="button"
             (click)="selectStatus('vermelho')"
-            class="p-3.5 rounded-2xl border text-center flex flex-col items-center gap-1.5 transition active:scale-[0.97] cursor-pointer min-h-[86px] justify-center"
+            class="p-2.5 sm:p-3 rounded-2xl border text-center flex flex-col items-center gap-1 transition active:scale-[0.97] cursor-pointer min-h-[108px] justify-start"
             [class]="selectedStatus() === 'vermelho'
               ? 'bg-[#EF4444] border-[#EF4444] text-white shadow-[0_8px_20px_rgba(239,68,68,0.3)]'
               : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/[0.06] text-slate-700 dark:text-slate-200 hover:border-[#EF4444]/60'"
           >
-            <app-ui-icon name="alert-triangle" [size]="22" [iconClass]="selectedStatus() === 'vermelho' ? 'text-white' : 'text-[#EF4444]'" />
-            <span class="text-xs font-extrabold">Preocupante</span>
-            <span class="text-[10px] opacity-80">Vermelho</span>
+            <app-ui-icon name="alert-triangle" [size]="20" [iconClass]="selectedStatus() === 'vermelho' ? 'text-white' : 'text-[#EF4444]'" />
+            <span class="text-xs font-extrabold">Vermelho · Preocupante</span>
+            <span class="text-[10px] leading-snug opacity-85">ausente há 2+ encontros ou situação delicada, cuidado urgente.</span>
           </button>
         </div>
+
+        @if (statusError()) {
+          <p class="text-xs font-bold text-[#EF4444] flex items-center gap-1.5">
+            <app-ui-icon name="alert-triangle" [size]="14" />
+            <span>Escolha o status do jovem</span>
+          </p>
+        }
       </div>
 
       <!-- Mode Selector: Automático vs Manual -->
@@ -172,6 +197,10 @@ const CARE_REASON_CHIPS = [
         </app-ui-button>
       </div>
     </app-ui-bottom-sheet>
+
+    @if (showLegendSheet()) {
+      <app-care-status-legend-sheet (closed)="showLegendSheet.set(false)" />
+    }
   `
 })
 export class CareStatusSheet {
@@ -186,12 +215,14 @@ export class CareStatusSheet {
 
   readonly reasonChips = CARE_REASON_CHIPS;
 
-  selectedStatus = signal<CareStatus>('verde');
+  selectedStatus = signal<CareStatus | null>(null);
   selectedMode = signal<StatusMode>('manual');
   selectedChip = signal<string | null>(null);
   reasonControl = new FormControl('', { nonNullable: true });
   saving = signal(false);
   errorMsg = signal<string | null>(null);
+  statusError = signal(false);
+  showLegendSheet = signal(false);
 
   autoStatus = computed<CareStatus>(() => {
     const summary = this.liderService.youthCareSummaries()[this.youth().id];
@@ -202,7 +233,8 @@ export class CareStatusSheet {
     const st = this.selectedStatus();
     if (st === 'verde') return 'emerald';
     if (st === 'amarelo') return 'amber';
-    return 'rose';
+    if (st === 'vermelho') return 'rose';
+    return 'slate';
   });
 
   constructor() {
@@ -211,10 +243,11 @@ export class CareStatusSheet {
       const requested = this.initialStatus();
       untracked(() => {
         const summary = this.liderService.youthCareSummaries()[y.id];
-        const currentEffective = summary?.effectiveStatus ?? 'verde';
+        const currentEffective = summary?.effectiveStatus ?? null;
         const target = requested ?? currentEffective;
 
         this.selectedStatus.set(target);
+        this.statusError.set(false);
 
         const initialMode: StatusMode =
           requested && requested !== (summary?.autoStatus ?? 'verde')
@@ -233,14 +266,17 @@ export class CareStatusSheet {
     });
   }
 
-  statusLabel(status: CareStatus): string {
+  statusLabel(status: CareStatus | null): string {
     if (status === 'verde') return 'Bem (Verde)';
     if (status === 'amarelo') return 'Atenção (Amarelo)';
-    return 'Preocupante (Vermelho)';
+    if (status === 'vermelho') return 'Preocupante (Vermelho)';
+    return 'Sem status';
   }
 
   selectStatus(status: CareStatus) {
     this.selectedStatus.set(status);
+    this.statusError.set(false);
+    this.errorMsg.set(null);
     if (status !== this.autoStatus()) {
       this.selectedMode.set('manual');
     }
@@ -250,6 +286,7 @@ export class CareStatusSheet {
     this.selectedMode.set(mode);
     if (mode === 'automatico') {
       this.selectedStatus.set(this.autoStatus());
+      this.statusError.set(false);
     }
   }
 
@@ -275,6 +312,13 @@ export class CareStatusSheet {
 
   async save() {
     this.errorMsg.set(null);
+    const chosen = this.selectedStatus();
+    if (!chosen) {
+      this.statusError.set(true);
+      this.errorMsg.set('Escolha o status do jovem');
+      return;
+    }
+
     const chip = this.selectedChip();
     const typed = this.reasonControl.value.trim();
 
@@ -288,7 +332,7 @@ export class CareStatusSheet {
     this.saving.set(true);
     try {
       await this.liderService.updateYouthCareStatus(this.youth().id, {
-        status: this.selectedStatus(),
+        status: chosen,
         mode: this.selectedMode(),
         reason: combinedReason || undefined
       });
